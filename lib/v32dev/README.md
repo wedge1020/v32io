@@ -1,7 +1,5 @@
 # v32dev
 
-**English** | [Español](README.es.md) | [Français](README.fr.md) <!-- langlinks -->
-
 Vircon32 C drivers/libraries for programs that talk to the outside world
 through the **memory card**: reading and writing files of the host computer
 (`storage.h`), a terminal (`serial.h`), and later a network (`network.h`,
@@ -139,9 +137,7 @@ non-blocking `storage_read_begin()` family lets the program keep drawing.
 The API of each header is documented in the manual pages: `man v32dev`,
 `man v32dev.h`, `man storage.h`, `man serial.h`, and one page for every
 function (`man storage_read`) and constant (`man V32DEV_READY`). They are in
-`man/v32dev/man3` and are installed with the library. The overview
-(`man v32dev`) is also in Spanish and French (`man/v32dev/es`,
-`man/v32dev/fr`); the other pages are English.
+`man/v32dev/man3` and are installed with the library.
 
 ## THE HOST TOOL
 
@@ -155,7 +151,8 @@ v32dev.py info   game.memc
 ```
 
 Devices for `serve`: `storage:FILE[,bytes][,ro][,sector=N][,create=SECTORS]`,
-`serial:stdio`, `serial:echo`. It can also be used as a module (`Host`,
+`serial:stdio`, `serial:echo`. A folder that does not exist yet in the path of
+the card (`format`) or of a `create=` image is created. It can also be used as a module (`Host`,
 `Channel`, `StorageDevice`, `SerialDevice`) to write other devices.
 
 ## VERSION, BUILDING AND INSTALLING

@@ -3,7 +3,7 @@
 
 //////////////////////////////////////////////////////////////////////////////
 //
-// v32tools/v32mouse library: "mouse.h"          File version: 2026/11/26
+// v32tools/v32mouse library: "mouse.h"          File version: 2026/11/28
 // ----------------------------------------------------------------------
 //
 // This file contains all definitions and functions needed by programs to

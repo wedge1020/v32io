@@ -1,7 +1,5 @@
 # v32io
 
-**English** | [Español](README.es.md) | [Français](README.fr.md) <!-- langlinks -->
-
 Vircon32 C drivers/libraries for jury-rigged input devices that reach the
 console  through  a  gamepad  port: `v32kbd`  (keyboard)  and  `v32mouse`
 (mouse), both built on the `v32io` core.
@@ -27,8 +25,8 @@ it according to its specific scheme.
 ## VERSION, BUILDING AND INSTALLING
 
 The library has a version, `V32IO_VERSION` (a string such as
-`"20261126-dev"`: the release date, then `-dev` or `-release`) and
-`V32IO_VERSION_NUMBER` (the date as a number, `20261126`, to compare at
+`"20261014-dev"`: the release date, then `-dev` or `-release`) and
+`V32IO_VERSION_NUMBER` (the date as a number, `20261014`, to compare at
 run time: the Vircon32 C compiler has no `#if`). Both are defined in
 `v32io.h`, and stamped there by `make version` from the `VERSION` file at
 the top of the project, which is the single source of the version.
@@ -62,8 +60,7 @@ The demos in this folder include `"../keyboard.h"` instead, since they
 sit next to the headers in the source tree. Everything else (manual pages
 for each header and function, `man v32kbd_read`) is installed from the
 top of the project (see its README); the manual pages of this library
-are in `man/v32io/man3`. The overview (`man v32io`) is also in Spanish and
-French (`man/v32io/es`, `man/v32io/fr`); the other pages are English.
+are in `man/v32io/man3`.
 
 ## DEMOS
 

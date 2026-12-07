@@ -293,7 +293,8 @@ v32dev.py info   game.memc
 ```
 
 Devices for `serve`: `storage:FILE[,bytes][,ro][,sector=N][,create=SECTORS]`,
-`serial:stdio`, `serial:echo`. It can also be used as a module (`Host`, `Channel`,
+`serial:stdio`, `serial:echo`. A folder that does not exist yet in the path of the card
+(`format`) or of a `create=` image is created. It can also be used as a module (`Host`, `Channel`,
 `StorageDevice`, `SerialDevice`) to write other devices.
 
 `format` refuses to overwrite data in the last 64 KiB of the card that does not belong

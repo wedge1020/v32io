@@ -11,7 +11,8 @@ the 4 channels of the mailbox (see docs/v32dev/PROTOCOL.md).
     v32dev.py info   card.memc
 
     storage:FILE[,bytes][,ro][,sector=N][,create=SECTORS]
-        a block device backed by a file on this computer (see storage.h)
+        a block device backed by a file on this computer (see storage.h); the folder of
+        a FILE that `create=` makes is created if it is missing (as is the card's, by format)
     serial:stdio | serial:echo[,hup=N]
         a character device connected to this terminal (it hangs up at the end of
         its input), or to itself (hanging up after N words)
@@ -136,6 +137,18 @@ class Card:
         self.write_words(word, [value])
 
 
+def make_parent_dirs(path):
+    """Creates the folder of an output file (and its parents) when it is missing, so that
+    `format obj/game.memc` or `create=` in `storage:img/disk.img` work in a fresh tree. A plain
+    file in the way is not reported here: the open() that follows fails as it always did."""
+    d = os.path.dirname(path)
+    if d and not os.path.isdir(d):
+        try:
+            os.makedirs(d)
+        except OSError:
+            pass
+
+
 def format_card(path, types=None, create=True, force=False):
     """Creates (if needed) and formats the mailbox region of a memory card file.
     Everything outside the mailbox region is left untouched.
@@ -148,6 +161,7 @@ def format_card(path, types=None, create=True, force=False):
     if not os.path.exists(path):
         if not create:
             raise FileNotFoundError(path)
+        make_parent_dirs(path)
         with open(path, "wb") as f:
             f.write(FILE_SIGNATURE + bytes(CARD_WORDS * 4))
     if os.path.getsize(path) != FILE_BYTES:
@@ -366,6 +380,7 @@ class StorageDevice(Device):
         self.word_size = 1 if bytes_mode else 4
         self.sector_bytes = self.sector_words * self.word_size
         if create_sectors is not None and not os.path.exists(path):
+            make_parent_dirs(path)
             with open(path, "wb") as f:
                 f.truncate(create_sectors * self.sector_bytes)
         self.file = open(path, "rb" if readonly else "r+b")
