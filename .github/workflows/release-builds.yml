@@ -1,0 +1,407 @@
+name: Generate v32io Release Package
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_type:
+        description: 'Purpose of this build run'
+        type: choice
+        required: true
+        default: 'test'
+        options:
+          - 'test'
+          - 'release'
+      publish_release:
+        description: 'Release runs only: publish the GitHub release at once, instead of leaving it as a draft to review'
+        type: boolean
+        required: false
+        default: false
+
+# Read-only by default; only the release job below can write (create the
+# release and attach the files).
+permissions:
+  contents: read
+
+# =========================================================================
+# CHANGE THESE VARIABLES TO DEPLOY THIS WORKFLOW TO ANOTHER REPOSITORY
+#   PROJECT_NAME    the package's name: the zip is <PROJECT_NAME>-<VERSION>.zip
+#   PROJECT_HEADER  the header in lib/v32io that holds '#define V32IO_VERSION "..."'
+# (v32io has nothing to compile: it is C headers for the Vircon32 compiler,
+# manual pages, documents, Python host tools, demo cartridges and adapter
+# firmware images that are committed. There is therefore one package, the
+# same for every operating system, instead of the per-platform matrix of the
+# compiled tools; and no build job for the adapter firmware, which needs the
+# Pico SDK, Pico-PIO-USB and TinyUSB: the committed .uf2 images are shipped.)
+# =========================================================================
+env:
+  PROJECT_NAME: v32io
+  PROJECT_HEADER: lib/v32io/v32io.h
+
+jobs:
+  # Reads the version once, for every other job and the release. The VERSION
+  # file is the single source (YYYYMMDD-dev or YYYYMMDD-release); the
+  # '#define V32IO_VERSION "..."' line of the header is parsed too (anchored,
+  # as the base Makefile and CMakeLists.txt do) and must agree with it.
+  #
+  # It also checks that `make version` has been run: every manual page of
+  # v32io and v32dev, in English and in the Spanish and French translations
+  # (a .TH line whose fourth field is "<component> ..."), and every README that
+  # quotes the version, must carry it. A mismatch is a warning on test builds
+  # and an error on release builds.
+  version:
+    name: Read Version and Check the Stamps
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.parse.outputs.version }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Parse and Check Version
+        id: parse
+        shell: bash
+        run: |
+          VERSION=$(head -n 1 VERSION | tr -d '[:space:]')
+          case "$VERSION" in
+            [0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]-*) ;;
+            *) echo "::error file=VERSION::VERSION '$VERSION' is not YYYYMMDD-dev or YYYYMMDD-release"; exit 1 ;;
+          esac
+          case "$VERSION" in
+            *[!A-Za-z0-9._+-]*)
+              echo "::error file=VERSION::VERSION '$VERSION' has characters unsafe for file names and tags"
+              exit 1 ;;
+          esac
+          echo "Version: $VERSION"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+          if [ "${{ inputs.build_type }}" = "release" ]; then LEVEL=error; else LEVEL=warning; fi
+          STALE=0
+
+          HDR=$(sed -n 's/^#define[[:space:]]*V32IO_VERSION[[:space:]]*"\(.*\)".*/\1/p' "${{ env.PROJECT_HEADER }}" | head -n 1)
+          if [ "$HDR" != "$VERSION" ]; then
+            echo "::$LEVEL file=${{ env.PROJECT_HEADER }}::V32IO_VERSION is '$HDR' but VERSION says '$VERSION' (run 'make version')"
+            STALE=1
+          fi
+
+          # the pages are stamped; aliases (.so) have no .TH
+          for comp in v32io v32dev; do
+            for page in man/$comp/man3/*.3v32 man/$comp/es/man3/*.3v32 man/$comp/fr/man3/*.3v32; do
+              [ -f "$page" ] || continue
+              grep -q "^\.TH .* \"$comp [^\"]*\"" "$page" || continue
+              if ! grep -q "^\.TH .*\"$comp $VERSION\"" "$page"; then
+                echo "::$LEVEL file=$page::$page is not stamped with $VERSION (run 'make version')"
+                STALE=1
+              fi
+            done
+          done
+          # the same check the Makefile's `make test` runs (READMEs included)
+          sh tools/check-version.sh || STALE=1
+          if [ "$STALE" = 1 ] && [ "$LEVEL" = error ]; then exit 1; fi
+
+      # The workflow, the packaging script and the release text are separate
+      # files: a checkout that lacks one fails here, with a clear message,
+      # rather than in the middle of the package job.
+      - name: Check Required Files
+        shell: bash
+        run: |
+          MISSING=0
+          for f in Makefile CMakeLists.txt LICENSE README.md README.es.md README.fr.md \
+                   tools/stage-package.sh tools/install-docs.sh tools/check-version.sh tools/lint-man.py \
+                   tools/v32dev.py tools/v32io-encode.py \
+                   lib/v32io/README.md lib/v32io/README.es.md lib/v32io/README.fr.md \
+                   lib/v32dev/README.md lib/v32dev/README.es.md lib/v32dev/README.fr.md \
+                   man/v32io/man3/v32io.3v32 man/v32io/es/man3/v32io.3v32 man/v32io/fr/man3/v32io.3v32 \
+                   man/v32dev/man3/v32dev.3v32 man/v32dev/es/man3/v32dev.3v32 man/v32dev/fr/man3/v32dev.3v32 \
+                   lib/v32io/demos/bin/v32kbd.v32 lib/v32io/demos/bin/v32mouse.v32 lib/v32dev/demos/bin/storage.v32 \
+                   firmware/RP2350-USB-A/v32io_pico.uf2 firmware/RP2350-USB-C/v32io_usb_c.uf2 firmware/RP2350-USB-CM/v32io_usb_cm.uf2 \
+                   .github/release-notes.md; do
+            [ -f "$f" ] || { echo "::error file=$f::$f is missing from the repository (is it committed?)"; MISSING=1; }
+          done
+          [ "$MISSING" = 0 ]
+
+      # Every alias page (`.so man3/<page>`) must point at a page of the same
+      # set, and the Spanish and French trees must have an English original.
+      - name: Check Manual Page Sets
+        shell: bash
+        run: |
+          FAIL=0
+          for comp in v32io v32dev; do
+            for page in man/$comp/man3/*; do
+              first=$(head -n 1 "$page")
+              case "$first" in
+                ".so "*)
+                  target=${first#.so }
+                  [ -f "man/$comp/$target" ] || { echo "::error file=$page::alias $page points at man/$comp/$target, which does not exist"; FAIL=1; } ;;
+              esac
+            done
+            for lang in es fr; do
+              for page in man/$comp/$lang/man3/*; do
+                [ -f "$page" ] || continue
+                [ -f "man/$comp/man3/$(basename "$page")" ] || { echo "::error file=$page::$page has no English original"; FAIL=1; }
+              done
+            done
+          done
+          exit $FAIL
+
+      # Advisory: mandoc's lint warnings are shown, but do not fail the run.
+      - name: Lint Manual Pages (advisory)
+        shell: bash
+        continue-on-error: true
+        run: |
+          sudo apt-get update && sudo apt-get install -y mandoc
+          mandoc -Tlint -Wwarning man/v32io/man3/*.3v32 man/v32dev/man3/*.3v32 \
+              man/*/es/man3/*.3v32 man/*/fr/man3/*.3v32 || true
+
+  # The project's own tests, and what `make` and CMake install: the version
+  # stamps, the manual pages (structure, and that every translation has the
+  # roff and the code of its English original), the protocol vectors; then the
+  # installed layout of both build systems, for every DEST_LANG; then
+  # `make archive`.
+  verify:
+    name: Test and Check the Install Layouts
+    needs: version
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Make Test
+        run: make test
+
+      - name: Make Install Layout (every DEST_LANG)
+        shell: bash
+        run: |
+          for lang in all en es fr; do
+            STAGE="$RUNNER_TEMP/stage-$lang"
+            make sysinstall COMPONENTS=both DEST_LANG=$lang DESTDIR="$STAGE" >/dev/null
+            ROOT="$STAGE/usr/local"
+            for h in v32io.h keyboard.h mouse.h v32dev.h storage.h serial.h; do
+              [ -f "$ROOT/Vircon32/DevTools/include/$h" ] || { echo "::error::DEST_LANG=$lang: $h was not installed"; exit 1; }
+            done
+            for c in v32io v32dev; do
+              for f in README.md LIBRARY.md LICENSE; do
+                [ -f "$ROOT/Vircon32/v32tools/docs/$c/$f" ] || { echo "::error::DEST_LANG=$lang: docs/$c/$f was not installed"; exit 1; }
+              done
+              [ -f "$ROOT/share/man/man3/$c.3v32.gz" ] || { echo "::error::DEST_LANG=$lang: man3/$c.3v32.gz was not installed"; exit 1; }
+            done
+            case "$lang" in
+              all)
+                for l in es fr; do
+                  for c in v32io v32dev; do
+                    [ -f "$ROOT/share/man/$l/man3/$c.3v32.gz" ] || { echo "::error::DEST_LANG=all: $l/man3/$c.3v32.gz was not installed"; exit 1; }
+                    [ -f "$ROOT/Vircon32/v32tools/docs/$c/README.$l.md" ] || { echo "::error::DEST_LANG=all: README.$l.md was not installed"; exit 1; }
+                  done
+                done ;;
+              es|fr)
+                zcat "$ROOT/share/man/man3/v32io.3v32.gz" | grep -q '^.SH \(NOMBRE\|NOM\)$' || { echo "::error::DEST_LANG=$lang: man v32io is not in that language"; exit 1; }
+                [ ! -d "$ROOT/share/man/es" ] || { echo "::error::DEST_LANG=$lang: a language tree was installed too"; exit 1; }
+                ! grep -q 'langlinks' "$ROOT/Vircon32/v32tools/docs/v32io/README.md" || { echo "::error::DEST_LANG=$lang: the language links line was kept"; exit 1; } ;;
+              en)
+                [ ! -d "$ROOT/share/man/es" ] || { echo "::error::DEST_LANG=en: a language tree was installed"; exit 1; } ;;
+            esac
+            # no dangling alias links
+            for link in $(find "$ROOT/share/man" -type l); do
+              [ -e "$link" ] || { echo "::error::$link is a dangling link"; exit 1; }
+            done
+            make sysuninstall COMPONENTS=both DEST_LANG=$lang DESTDIR="$STAGE" >/dev/null
+            LEFT=$(find "$STAGE" -type f | wc -l | tr -d ' ')
+            [ "$LEFT" = 0 ] || { echo "::error::DEST_LANG=$lang: sysuninstall left $LEFT files"; find "$STAGE" -type f; exit 1; }
+            echo "DEST_LANG=$lang: installed, checked and removed"
+          done
+
+      - name: CMake Build, Test and Install
+        shell: bash
+        run: |
+          cmake -S . -B build -DV32_COMPONENTS=both
+          cmake --build build --parallel
+          ctest --test-dir build --output-on-failure
+          DESTDIR="$RUNNER_TEMP/stage-cmake" cmake --install build
+          [ -f "$RUNNER_TEMP/stage-cmake/usr/local/share/man/fr/man3/v32dev.3v32.gz" ] || { echo "::error::cmake did not install the French overview"; exit 1; }
+          [ -f "$RUNNER_TEMP/stage-cmake/usr/local/Vircon32/DevTools/include/v32io.h" ] || { echo "::error::cmake did not install the headers"; exit 1; }
+
+      # `make archive` writes ../v32io-project-<YYYYMMDD>.zip, YYYYMMDD from
+      # VERSION: it must hold the dotfiles (.github, .gitignore) and the
+      # emulator patches, and none of the build outputs.
+      - name: Make Archive
+        shell: bash
+        run: |
+          make archive
+          ZIP="../v32io-project-$(echo '${{ needs.version.outputs.version }}' | cut -c1-8).zip"
+          [ -f "$ZIP" ] || { echo "::error::$ZIP was not written"; exit 1; }
+          LIST=$(unzip -Z1 "$ZIP")
+          for f in .github/workflows/release-builds.yml .github/release-notes.md .gitignore VERSION \
+                   emulator/v32io/v32io.patch emulator/v32dev/v32dev.patch lib/v32io/demos/bin/v32kbd.v32; do
+            echo "$LIST" | grep -qx "$f" || { echo "::error::$f is not in $ZIP"; exit 1; }
+          done
+          ! echo "$LIST" | grep -q '\.zip$' || { echo "::error::a zip is inside the archive"; exit 1; }
+
+  # The release package: one zip, the same for every system. Unpack it into
+  # the Vircon32 folder (/usr/local/Vircon32, or C:\Program Files\Vircon32 on
+  # Windows). tools/stage-package.sh lays it out (see its header):
+  #     DevTools/include/                 the headers of v32io and v32dev, flat,
+  #                                       where the Vircon32 compiler looks
+  #     v32tools/v32dev.py                the host tool of v32dev (Python 3)
+  #     v32tools/v32io-encode.py          the protocol encoder of v32io
+  #     v32tools/docs/<component>/        README, LIBRARY (English, Spanish and
+  #                                       French), LICENSE, protocol documents,
+  #                                       demos/ with their cartridges,
+  #                                       man3/ es/man3/ fr/man3/ manual pages,
+  #                                       emulator/ patches
+  #     v32tools/docs/v32io/firmware/<board>/   adapter firmware (.uf2) + README
+  # The adapter firmware images are the ones committed in the repository: this
+  # workflow does not rebuild them (that needs the Pico SDK).
+  package:
+    name: Package
+    needs: version
+    runs-on: ubuntu-latest
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Stage the Package
+        run: sh tools/stage-package.sh package
+
+      - name: Smoke Test the Package Layout
+        shell: bash
+        run: |
+          FAIL=0
+          need() { [ -e "package/$1" ] || { echo "::error::package/$1 is missing"; FAIL=1; }; }
+          for h in v32io.h keyboard.h mouse.h v32dev.h storage.h serial.h; do need "DevTools/include/$h"; done
+          need v32tools/v32dev.py; need v32tools/v32io-encode.py
+          for c in v32io v32dev; do
+            for f in README.md README.es.md README.fr.md LIBRARY.md LIBRARY.es.md LIBRARY.fr.md LICENSE; do need "v32tools/docs/$c/$f"; done
+            need "v32tools/docs/$c/man3/$c.3v32"; need "v32tools/docs/$c/es/man3/$c.3v32"; need "v32tools/docs/$c/fr/man3/$c.3v32"
+            need "v32tools/docs/$c/emulator/README.md"
+          done
+          need v32tools/docs/v32io/PROTOCOLS.md; need v32tools/docs/v32io/COMPOSE.md; need v32tools/docs/v32dev/PROTOCOL.md
+          need v32tools/docs/v32io/demos/v32kbd.v32; need v32tools/docs/v32io/demos/v32mouse.v32; need v32tools/docs/v32dev/demos/storage.v32
+          need v32tools/docs/v32io/firmware/RP2350-USB-A/v32io_pico.uf2
+          need v32tools/docs/v32io/firmware/RP2350-USB-C/v32io_usb_c.uf2
+          need v32tools/docs/v32io/firmware/RP2350-USB-CM/v32io_usb_cm.uf2
+          # the version in the staged headers and pages is the one released
+          grep -q "^#define V32IO_VERSION[[:space:]]*\"$VERSION\"" package/DevTools/include/v32io.h || { echo "::error::the staged v32io.h is not $VERSION"; FAIL=1; }
+          grep -q "\"v32io $VERSION\"" package/v32tools/docs/v32io/es/man3/v32io.3v32 || { echo "::error::the staged Spanish man v32io is not $VERSION"; FAIL=1; }
+          # names that Windows cannot hold, and links (zip would store them as files)
+          BAD=$(find package -name '*[<>:"|?*]*' | head -n 5)
+          [ -z "$BAD" ] || { echo "::error::file names Windows cannot hold: $BAD"; FAIL=1; }
+          [ -z "$(find package -type l)" ] || { echo "::error::the package holds symbolic links"; FAIL=1; }
+          # the host tools parse (nothing is written into the package)
+          python3 -I -c 'import ast, sys; [ast.parse(open(f).read(), f) for f in sys.argv[1:]]' \
+              package/v32tools/v32dev.py package/v32tools/v32io-encode.py
+          [ "$FAIL" = 0 ]
+
+      - name: Create Zip Archive
+        run: |
+          if [ "${{ inputs.build_type }}" = "test" ]; then
+            ZIP_NAME="${{ env.PROJECT_NAME }}-${VERSION}-test.zip"
+            echo "RETENTION_DAYS=2" >> $GITHUB_ENV
+          else
+            ZIP_NAME="${{ env.PROJECT_NAME }}-${VERSION}.zip"
+            echo "RETENTION_DAYS=0" >> $GITHUB_ENV
+          fi
+          echo "Packaging: $ZIP_NAME"
+          (cd package && zip -r -X "../$ZIP_NAME" .)
+          unzip -l "$ZIP_NAME" | tail -n 3
+          echo "FINAL_ZIP_NAME=$ZIP_NAME" >> $GITHUB_ENV
+
+          # the adapter images, also on their own (for flashing without the zip)
+          mkdir firmware-out
+          for board in RP2350-USB-A RP2350-USB-C RP2350-USB-CM; do
+            for f in package/v32tools/docs/v32io/firmware/$board/*.uf2; do
+              cp "$f" "firmware-out/${{ env.PROJECT_NAME }}-$board.uf2"
+            done
+          done
+          ls -l firmware-out
+
+      - name: Upload the Package
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.PROJECT_NAME }}-package
+          path: ${{ env.FINAL_ZIP_NAME }}
+          retention-days: ${{ fromJson(env.RETENTION_DAYS) }}
+
+      - name: Upload the Firmware Images
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.PROJECT_NAME }}-firmware
+          path: firmware-out/*.uf2
+          retention-days: ${{ fromJson(env.RETENTION_DAYS) }}
+
+  # The release page. For a `release` run this attaches the package and the
+  # three adapter images to a GitHub release "v<VERSION>", together with a
+  # SHA256SUMS.txt and the text of .github/release-notes.md (its @VERSION@
+  # becomes the version).
+  #
+  #   - The release is created as a DRAFT, visible only to people who can
+  #     write to the repository, so the text and the files can be reviewed
+  #     before anyone sees them: press "Publish release" on the Releases
+  #     page. Start the run with `publish_release` ticked to publish at once.
+  #   - It is created for the commit that was built (target_commitish), not
+  #     for whatever the default branch holds when the draft is published:
+  #     the tag v<VERSION> is made at that commit.
+  #   - A -dev version is marked a pre-release (never "Latest").
+  #   - Running it again for the same version updates that release and
+  #     replaces the files of the same names.
+  #   - This is the only job that can write to the repository (the other
+  #     jobs get the read-only default above). A release made with the
+  #     built-in GITHUB_TOKEN does not itself start other workflows (an
+  #     `on: release` workflow would not fire); GitHub does this on purpose.
+  release:
+    name: ${{ inputs.publish_release && 'Publish Release' || 'Create Draft Release' }}
+    needs: [version, verify, package]
+    if: inputs.build_type == 'release'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      # Only .github/ (the release text) is needed from the repository.
+      - name: Checkout the release text
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github
+
+      - name: Download the package and the firmware images
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          pattern: ${{ env.PROJECT_NAME }}-*
+          merge-multiple: true
+
+      # Every file must be here, or the release would silently go out
+      # missing one.
+      - name: Check the Files
+        shell: bash
+        run: |
+          MISSING=0
+          for f in "${{ env.PROJECT_NAME }}-${VERSION}.zip" \
+                   ${{ env.PROJECT_NAME }}-RP2350-USB-A.uf2 ${{ env.PROJECT_NAME }}-RP2350-USB-C.uf2 ${{ env.PROJECT_NAME }}-RP2350-USB-CM.uf2; do
+            [ -f "artifacts/$f" ] || { echo "::error::artifacts/$f is missing"; MISSING=1; }
+          done
+          [ "$MISSING" = 0 ]
+          ls -l artifacts
+
+      - name: Write the Checksums and the Release Text
+        shell: bash
+        run: |
+          [ -f .github/release-notes.md ] || { echo "::error file=.github/release-notes.md::the release text is missing"; exit 1; }
+          (cd artifacts && sha256sum -- *.zip *.uf2 > SHA256SUMS.txt && cat SHA256SUMS.txt)
+          sed "s|@VERSION@|${VERSION}|g" .github/release-notes.md > release-notes.md
+
+      - name: Create the GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ needs.version.outputs.version }}
+          target_commitish: ${{ github.sha }}
+          name: "${{ env.PROJECT_NAME }} Release v${{ needs.version.outputs.version }}"
+          body_path: release-notes.md
+          draft: ${{ !inputs.publish_release }}
+          prerelease: ${{ contains(needs.version.outputs.version, '-dev') }}
+          fail_on_unmatched_files: true
+          files: |
+            artifacts/*.zip
+            artifacts/*.uf2
+            artifacts/SHA256SUMS.txt

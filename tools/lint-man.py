@@ -141,8 +141,80 @@ def lint(comp):
     total += len(pages)
     print('%s: %d page(s) checked' % (comp, len(pages)))
 
+# The translations (man/<component>/es/man3 and /fr/man3): each page must
+# have an English original, the same roff structure (every request line, in
+# the same order; only the text of the .SH/.SS headings and of the lines that
+# are not code differs) and the same code (the .nf ... .fi blocks), a .TH
+# line with the date in that language, the component and version, and the
+# translated name of the manual.
+MONTHS = {'es': 'enero febrero marzo abril mayo junio julio agosto septiembre octubre noviembre diciembre'.split(),
+          'fr': 'janvier février mars avril mai juin juillet août septembre octobre novembre décembre'.split()}
+DATE = {'es': r'\d{1,2} de (?:%s) de \d{4}' % '|'.join(MONTHS['es']),
+        'fr': r'(?:1er|\d{1,2}) (?:%s) \d{4}' % '|'.join(MONTHS['fr'])}
+MANUAL = {'es': 'Biblioteca C de Vircon32', 'fr': 'Bibliothèque C de Vircon32'}
+SECTIONS = {'es': ('NOMBRE', 'SINOPSIS', 'DESCRIPCIÓN', 'VÉASE TAMBIÉN'),
+            'fr': ('NOM', 'SYNOPSIS', 'DESCRIPTION', 'VOIR AUSSI')}
+
+def skeleton(lines):
+    """The roff of a page without its words: request names, in order, plus
+    every line of a .nf/.fi block (code) as it is."""
+    out, code = [], False
+    for l in lines[1:]:
+        if l == '.nf': code = True
+        if code:
+            out.append(l)
+            if l == '.fi': code = False
+            continue
+        if l.startswith('.'):
+            out.append(l.split(' ')[0])
+    return out
+
+def lint_translations(comp):
+    global total
+    for lang in ('es', 'fr'):
+        mandir = os.path.join(root, 'man', comp, lang, 'man3')
+        if not os.path.isdir(mandir):
+            continue
+        for page in sorted(f for f in os.listdir(mandir) if f.endswith('.3v32')):
+            where = '%s/%s/%s' % (comp, lang, page)
+            en = os.path.join(root, 'man', comp, 'man3', page)
+            if not os.path.exists(en):
+                err(where, 'no English page to translate'); continue
+            total += 1
+            lines = open(os.path.join(mandir, page), encoding='utf-8').read().split('\n')
+            if lines[-1] == '': lines.pop()
+            if lines[0] != "'\\\" -*- coding: UTF-8 -*-":
+                err(where, 'the first line should say the encoding: \'\\" -*- coding: UTF-8 -*-', 1)
+            lines = lines[1:]
+            enl = open(en).read().split('\n')
+            if enl[-1] == '': enl.pop()
+            m = re.match(r'^\.TH (\S+) 3v32 "(' + DATE[lang] + r')" "' + comp + r' ([^"]+)" "' + MANUAL[lang] + '"$', lines[0])
+            if not m:
+                err(where, 'bad .TH line (date in %s, "%s <version>", "%s"): %s' % (lang, comp, MANUAL[lang], lines[0]), 2)
+            elif m.group(1).lower() != page[:-5].lower():
+                err(where, 'the .TH title does not match the page name', 2)
+            text = '\n'.join(lines)
+            for sec in SECTIONS[lang]:
+                if '.SH %s\n' % sec not in text:
+                    err(where, 'missing section ' + sec)
+            if skeleton(lines) != skeleton(enl):
+                a, b = skeleton(lines), skeleton(enl)
+                n = next((i for i in range(min(len(a), len(b))) if a[i] != b[i]), min(len(a), len(b)))
+                err(where, 'roff structure or code differs from the English page at item %d (%s vs %s)' % (
+                    n, a[n] if n < len(a) else 'end', b[n] if n < len(b) else 'end'))
+            nf = 0
+            for n, l in enumerate(lines, 2):
+                if (l.startswith("'") or l.startswith('.')) and not l.startswith('.\\"'):
+                    if not re.match(r'^\.[A-Za-z]{1,3}( |$)', l):
+                        err(where, 'unknown request: ' + l[:40], n)
+                if l == '.nf': nf += 1
+                elif l == '.fi': nf -= 1
+                elif nf == 0 and l.strip() == '':
+                    err(where, 'blank line outside .nf (use .PP)', n)
+
 for comp in (['v32io', 'v32dev'] if which == 'all' else [which]):
     lint(comp)
+    lint_translations(comp)
 
 for e in errors:
     print(e)

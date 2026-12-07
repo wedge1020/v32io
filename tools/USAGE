@@ -1,0 +1,2 @@
+#MacBook-Air:~/src/projects/v32io.git/tools$
+python3 v32dev.py serve /usr/local/Vircon32/Emulator/Cards/v32dos.memc --ch0 storage:disk.img --ch1 storage:disk2.img

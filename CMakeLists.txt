@@ -123,6 +123,20 @@ endif()
 list(JOIN V32_ENABLED "-" V32_ENABLED_NAME)
 list(JOIN V32_ENABLED " " V32_ENABLED_TEXT)
 
+# Which language of the documentation is installed (the Makefile's DEST_LANG):
+#   all    English, and the Spanish and French translations beside / in their
+#          own manual trees (share/man/es/man3, share/man/fr/man3)
+#   en     English only
+#   es/fr  that language, under the plain names (README.md, LIBRARY.md) and in
+#          man3 in place of the English overview page
+set(V32_DEST_LANG "all" CACHE STRING
+    "Language of the installed manual overviews and documents: all (default), en, es or fr")
+set_property(CACHE V32_DEST_LANG PROPERTY STRINGS all en es fr)
+string(TOLOWER "${V32_DEST_LANG}" V32_DEST_LANG)
+if(NOT V32_DEST_LANG MATCHES "^(all|en|es|fr)$")
+    message(FATAL_ERROR "v32io: V32_DEST_LANG must be all, en, es or fr (it is '${V32_DEST_LANG}')")
+endif()
+
 # What each component is made of. Headers are in lib/<component> and are
 # installed flat; the demos are lib/<component>/demos/<name>.{c,xml} with a
 # cartridge in lib/<component>/demos/bin; documents are listed relative to
@@ -279,6 +293,52 @@ set(V32_READABLE_TREES "")
 set(V32_READABLE_DIRS "${V32_HEADER_PATH}" "${V32_HEADER_PATH}/.." "${V32_HEADER_PATH}/../.."
                       "${CMAKE_INSTALL_PREFIX}")
 
+# Installs a set of manual pages (the pages given after SUB) into
+# <manroot>/<SUB> (SUB is man3, or es/man3, fr/man3): gzip -9'd with the alias
+# pages as symbolic links when gzip is there, as they are otherwise.
+macro(v32_install_man_set SUB)
+    set(V32_PAGES ${ARGN})
+    if(V32_GZIP)
+        set(V32_OUTDIR "${CMAKE_CURRENT_BINARY_DIR}/man/${V32_C}/${SUB}")
+        file(MAKE_DIRECTORY "${V32_OUTDIR}")
+        set(V32_GZ_PAGES "")
+        set(V32_LINK_PAGES "")
+        foreach(V32_PAGE ${V32_PAGES})
+            get_filename_component(V32_NAME "${V32_PAGE}" NAME)
+            file(STRINGS "${V32_PAGE}" V32_FIRST LIMIT_COUNT 1)
+            if(V32_FIRST MATCHES "^\\.so [^/]*/(.*)$")
+                execute_process(COMMAND "${CMAKE_COMMAND}" -E create_symlink
+                                "${CMAKE_MATCH_1}.gz" "${V32_OUTDIR}/${V32_NAME}.gz")
+                list(APPEND V32_LINK_PAGES "${V32_OUTDIR}/${V32_NAME}.gz")
+            else()
+                add_custom_command(
+                    OUTPUT "${V32_OUTDIR}/${V32_NAME}.gz"
+                    COMMAND "${CMAKE_COMMAND}" -E copy "${V32_PAGE}" "${V32_OUTDIR}/${V32_NAME}"
+                    COMMAND "${V32_GZIP}" -9 -n -f "${V32_OUTDIR}/${V32_NAME}"
+                    DEPENDS "${V32_PAGE}"
+                    COMMENT "gzip ${V32_C} ${SUB}/${V32_NAME}"
+                    VERBATIM)
+                list(APPEND V32_GZ_PAGES "${V32_OUTDIR}/${V32_NAME}.gz")
+                list(APPEND V32_ALL_GZ "${V32_OUTDIR}/${V32_NAME}.gz")
+            endif()
+        endforeach()
+        install(FILES ${V32_GZ_PAGES} ${V32_LINK_PAGES}
+                DESTINATION "${V32_MANROOT}/${SUB}"
+                PERMISSIONS ${V32_MAN_MODE}
+                COMPONENT ${V32_C})
+    else()
+        install(FILES ${V32_PAGES}
+                DESTINATION "${V32_MANROOT}/${SUB}"
+                PERMISSIONS ${V32_MAN_MODE}
+                COMPONENT ${V32_C})
+    endif()
+    if(NOT "${SUB}" STREQUAL "man3")
+        get_filename_component(V32_SUBLANG "${SUB}" DIRECTORY)
+        list(APPEND V32_PRUNE "${CMAKE_INSTALL_PREFIX}/${V32_MANROOT}/${SUB}"
+                              "${CMAKE_INSTALL_PREFIX}/${V32_MANROOT}/${V32_SUBLANG}")
+    endif()
+endmacro()
+
 foreach(V32_C ${V32_ENABLED})
     set(V32_LIBDIR "${CMAKE_CURRENT_SOURCE_DIR}/lib/${V32_C}")
     set(V32_DOCDIR "${V32_INSTALL_DOCROOT}/${V32_C}")
@@ -365,52 +425,75 @@ foreach(V32_C ${V32_ENABLED})
 
     file(GLOB V32_MAN3 "${CMAKE_CURRENT_SOURCE_DIR}/man/${V32_C}/man3/*.3v32")
     set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${V32_MAN3})
-    if(V32_GZIP)
-        set(V32_OUTDIR "${CMAKE_CURRENT_BINARY_DIR}/man/${V32_C}/man3")
-        file(MAKE_DIRECTORY "${V32_OUTDIR}")
-        set(V32_GZ_PAGES "")
-        set(V32_LINK_PAGES "")
-        foreach(V32_PAGE ${V32_MAN3})
+
+    # The translations of the overview page: man/<component>/<lang>/man3.
+    # With DEST_LANG=all they go in the per-language manual tree
+    # (<mandir>/<lang>/man3); with es or fr they take the place of the English
+    # page of the same name in man3.
+    foreach(V32_L es fr)
+        file(GLOB V32_MAN3_${V32_L} "${CMAKE_CURRENT_SOURCE_DIR}/man/${V32_C}/${V32_L}/man3/*.3v32")
+        set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${V32_MAN3_${V32_L}})
+    endforeach()
+    if(V32_DEST_LANG STREQUAL "es" OR V32_DEST_LANG STREQUAL "fr")
+        foreach(V32_PAGE ${V32_MAN3_${V32_DEST_LANG}})
             get_filename_component(V32_NAME "${V32_PAGE}" NAME)
-            file(STRINGS "${V32_PAGE}" V32_FIRST LIMIT_COUNT 1)
-            if(V32_FIRST MATCHES "^\\.so [^/]*/(.*)$")
-                execute_process(COMMAND "${CMAKE_COMMAND}" -E create_symlink
-                                "${CMAKE_MATCH_1}.gz" "${V32_OUTDIR}/${V32_NAME}.gz")
-                list(APPEND V32_LINK_PAGES "${V32_OUTDIR}/${V32_NAME}.gz")
-            else()
-                add_custom_command(
-                    OUTPUT "${V32_OUTDIR}/${V32_NAME}.gz"
-                    COMMAND "${CMAKE_COMMAND}" -E copy "${V32_PAGE}" "${V32_OUTDIR}/${V32_NAME}"
-                    COMMAND "${V32_GZIP}" -9 -n -f "${V32_OUTDIR}/${V32_NAME}"
-                    DEPENDS "${V32_PAGE}"
-                    COMMENT "gzip ${V32_C} man3/${V32_NAME}"
-                    VERBATIM)
-                list(APPEND V32_GZ_PAGES "${V32_OUTDIR}/${V32_NAME}.gz")
-                list(APPEND V32_ALL_GZ "${V32_OUTDIR}/${V32_NAME}.gz")
-            endif()
+            list(FILTER V32_MAN3 EXCLUDE REGEX "/man3/${V32_NAME}$")
         endforeach()
-        install(FILES ${V32_GZ_PAGES} ${V32_LINK_PAGES}
-                DESTINATION "${V32_MANROOT}/man3"
-                PERMISSIONS ${V32_MAN_MODE}
-                COMPONENT ${V32_C})
+        v32_install_man_set(man3 ${V32_MAN3} ${V32_MAN3_${V32_DEST_LANG}})
     else()
-        install(FILES ${V32_MAN3}
-                DESTINATION "${V32_MANROOT}/man3"
-                PERMISSIONS ${V32_MAN_MODE}
-                COMPONENT ${V32_C})
+        v32_install_man_set(man3 ${V32_MAN3})
+        if(V32_DEST_LANG STREQUAL "all")
+            foreach(V32_L es fr)
+                if(V32_MAN3_${V32_L})
+                    v32_install_man_set(${V32_L}/man3 ${V32_MAN3_${V32_L}})
+                endif()
+            endforeach()
+        endif()
     endif()
 
     # ------------------------------------------------------------------------
     #   Install: the documents and the demos of this component
     # ------------------------------------------------------------------------
 
-    install(FILES ${V32_${V32_C}_DOCS}
+    # README.md and the README of the library (installed as LIBRARY.md) have
+    # translations (README.es.md, README.fr.md; lib/<component>/README.es.md...),
+    # chosen by DEST_LANG. For a single language the translation is installed
+    # under the plain name, with its "language links" line (<!-- langlinks -->)
+    # dropped and the links to X.es.md / X.fr.md pointing to X.md, as the
+    # Makefile's tools/install-docs.sh does.
+    set(V32_OTHER_DOCS ${V32_${V32_C}_DOCS})
+    list(REMOVE_ITEM V32_OTHER_DOCS README.md)
+    install(FILES ${V32_OTHER_DOCS}
             DESTINATION "${V32_DOCDIR}"
             COMPONENT ${V32_C})
-    install(FILES lib/${V32_C}/README.md
-            DESTINATION "${V32_DOCDIR}"
-            RENAME LIBRARY.md
-            COMPONENT ${V32_C})
+    foreach(V32_PAIR "README.md|README" "lib/${V32_C}/README.md|LIBRARY")
+        string(REGEX REPLACE "\\|.*$" "" V32_SRC "${V32_PAIR}")
+        string(REGEX REPLACE "^[^|]*\\|" "" V32_STEM "${V32_PAIR}")
+        string(REGEX REPLACE "\\.md$" "" V32_BASE "${V32_SRC}")
+        set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+                     "${CMAKE_CURRENT_SOURCE_DIR}/${V32_SRC}")
+        if(V32_DEST_LANG STREQUAL "all")
+            install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/${V32_SRC}"
+                    DESTINATION "${V32_DOCDIR}" RENAME "${V32_STEM}.md" COMPONENT ${V32_C})
+            foreach(V32_L es fr)
+                if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/${V32_BASE}.${V32_L}.md")
+                    install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/${V32_BASE}.${V32_L}.md"
+                            DESTINATION "${V32_DOCDIR}" RENAME "${V32_STEM}.${V32_L}.md" COMPONENT ${V32_C})
+                endif()
+            endforeach()
+        else()
+            set(V32_FROM "${CMAKE_CURRENT_SOURCE_DIR}/${V32_SRC}")
+            if(NOT V32_DEST_LANG STREQUAL "en" AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/${V32_BASE}.${V32_DEST_LANG}.md")
+                set(V32_FROM "${CMAKE_CURRENT_SOURCE_DIR}/${V32_BASE}.${V32_DEST_LANG}.md")
+            endif()
+            file(READ "${V32_FROM}" V32_TEXT)
+            string(REGEX REPLACE "[^\n]*<!-- langlinks -->[^\n]*\n" "" V32_TEXT "${V32_TEXT}")
+            string(REGEX REPLACE "\\.(es|fr)\\.md" ".md" V32_TEXT "${V32_TEXT}")
+            set(V32_GENERATED "${CMAKE_CURRENT_BINARY_DIR}/docs/${V32_C}/${V32_STEM}.md")
+            file(WRITE "${V32_GENERATED}" "${V32_TEXT}")
+            install(FILES "${V32_GENERATED}" DESTINATION "${V32_DOCDIR}" COMPONENT ${V32_C})
+        endif()
+    endforeach()
     install(FILES ${V32_DEMO_SOURCES} ${V32_DEMO_CARTRIDGES}
             DESTINATION "${V32_DOCDIR}/demos"
             COMPONENT ${V32_C})

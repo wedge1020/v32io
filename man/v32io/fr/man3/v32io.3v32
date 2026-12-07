@@ -1,0 +1,137 @@
+'\" -*- coding: UTF-8 -*-
+.TH V32IO 3v32 "26 novembre 2026" "v32io 20261126-dev" "Bibliothèque C de Vircon32"
+.SH NOM
+v32io \- clavier et souris pour les programmes Vircon32, par les ports de manette
+.SH SYNOPSIS
+.nf
+.B #include \(dqkeyboard.h\(dq
+.B #include \(dqmouse.h\(dq
+.fi
+.SH DESCRIPTION
+La console Vircon32 n'a que des manettes pour recevoir des entrées. Le projet
+v32io ajoute d'autres périphériques en faisant passer leurs données par les 11
+contrôles d'une manette : un programme qui connaît le codage lit un port de
+manette et y voit un clavier ou une souris. Cette page est la vue d'ensemble
+de la bibliothèque C qu'un programme utilise pour cela. Elle comporte trois
+en-têtes :
+.TP
+.BR v32io.h (3v32)
+Le noyau. Lit une manette et range ses 11 contrôles dans les bits d'un
+entier ; ignore tout de leur signification. Les deux autres l'incluent.
+.TP
+.BR keyboard.h (3v32)
+.B v32kbd
+\(em un clavier : appuis et relâchements de touches par code de touche, texte
+saisi avec majuscules et verrouillage des majuscules appliqués, et caractères
+saisis hors ASCII (lettres accentuées et caractères de tracé de cadres de la
+police du BIOS).
+.TP
+.BR mouse.h (3v32)
+.B v32mouse
+\(em une souris : un pointeur avec une position, le mouvement de chaque image
+et trois boutons.
+.PP
+Chaque fonction et chaque structure a sa propre page, qui ouvre la page de
+l'en-tête auquel elle appartient, de sorte que
+.B "man v32kbd_read"
+et
+.B "man v32mouse_probe"
+fonctionnent.
+.SS Les périphériques
+.TP
+.B Émulateur
+Le DesktopEmulator de Vircon32 avec les correctifs de v32io (dans le
+répertoire
+.I emulator
+du projet) possède les périphériques
+.B v32kbd
+et
+.B v32mouse
+dans son menu Gamepads ; ils utilisent le clavier et la souris de
+l'ordinateur. Choisissez-en un pour le port de manette que lit le programme.
+Le clavier ne peut pas être utilisé en même temps que la manette clavier
+propre à l'émulateur.
+.TP
+.B Adaptateur
+Le micrologiciel RP2350\-USB\-A (dans le répertoire
+.I firmware
+du projet) tourne sur une carte de type Raspberry Pi Pico 2. On y branche un clavier ou
+une souris USB, et elle se présente à l'ordinateur qui exécute l'émulateur
+comme une manette USB. Du matériel réel, un autre chemin vers le même
+programme.
+.PP
+Dans les deux cas le programme voit une manette. Rien dans le programme ne dit
+laquelle des deux c'est.
+.SS Programmes
+Un programme crée un périphérique sur un port de manette, appelle une fois sa
+fonction
+.B probe
+à chaque image, puis lit ce qui s'est passé :
+.PP
+.RS
+.nf
+#include "keyboard.h"
+
+void main()
+{
+    v32kbd* keyboard = v32kbd_init( SECOND_GAMEPAD_PORT );
+    int key = 0;
+
+    while( true )
+    {
+        v32kbd_probe( &keyboard );
+        key = v32kbd_read( &keyboard );
+        while( key > 0 )
+        {
+            /* use the key */
+            key = v32kbd_read( &keyboard );
+        }
+        end_frame();
+    }
+}
+.fi
+.RE
+.PP
+Il n'y a rien à lier. Les en-têtes sont installés à côté de ceux des DevTools
+de Vircon32, de sorte que
+.BR compile (1)
+les trouve avec un simple
+.B #include \(dqkeyboard.h\(dq
+et sans option, et ne compile que les fonctions que le programme appelle.
+.SS Où se trouvent les choses
+Une fois le projet installé (voir le
+.I README
+du projet) :
+.TP
+.I Vircon32/DevTools/include
+Les en-têtes, dans le répertoire où les DevTools placent les leurs
+.RI ( /usr/local/Vircon32/DevTools/include
+sous Linux et macOS, et
+.I DevTools/include
+dans le dossier d'installation sous Windows).
+.TP
+.I /usr/local/share/man/man3
+Ces pages de manuel.
+.TP
+.I Vircon32/v32tools/docs/v32io
+La documentation du projet, la description des protocoles et les programmes
+d'exemple.
+.SS Version
+.B V32IO_VERSION
+et
+.B V32IO_VERSION_NUMBER
+(voir
+.BR v32io.h (3v32))
+donnent la version des en-têtes avec lesquels un programme a été construit. La
+date et la version en tête de cette page indiquent la version du manuel.
+.SH VOIR AUSSI
+.BR v32io.h (3v32),
+.BR keyboard.h (3v32),
+.BR mouse.h (3v32),
+.BR vircon32 (3v32),
+.BR input.h (3v32),
+.BR compile (1)
+.SH AUTEUR
+Matthew Haas, pour le projet v32io. La bibliothèque standard de Vircon32 sur
+laquelle il s'appuie a été écrite par Javier Carracedo
+.RI ( Carra ).

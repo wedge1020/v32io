@@ -1,0 +1,168 @@
+'\" -*- coding: UTF-8 -*-
+.TH V32DEV 3v32 "26 novembre 2026" "v32dev 20261126-dev" "Bibliothèque C de Vircon32"
+.SH NOM
+v32dev \- fichiers, un terminal et d'autres périphériques pour les programmes Vircon32, par la carte mémoire
+.SH SYNOPSIS
+.nf
+.B #include \(dqstorage.h\(dq
+.B #include \(dqserial.h\(dq
+.fi
+.SH DESCRIPTION
+Un programme Vircon32 ne peut atteindre que ce qu'a la console : vidéo, son,
+manettes et une carte mémoire. Le projet v32dev se sert de la carte mémoire
+pour donner à un programme un moyen d'échanger des données avec l'ordinateur
+qui exécute l'émulateur : lire et écrire un fichier, parler à un terminal et,
+plus tard, utiliser un réseau. Cette page est la vue d'ensemble de la
+bibliothèque C qu'un programme utilise pour cela. Elle comporte trois
+en-têtes :
+.TP
+.BR v32dev.h (3v32)
+Le noyau. Détermine si la carte mémoire porte une boîte aux lettres active et
+si un hôte dessert l'un de ses canaux, et fait passer des mots ou des messages
+par le canal. Ignore tout de la signification des données. Les deux autres
+l'incluent.
+.TP
+.BR storage.h (3v32)
+.B storage
+\(em un périphérique bloc : un fichier de l'hôte, lu et écrit par secteurs, ou
+par mot à n'importe quelle position. Le moyen de charger des données dans
+l'émulateur et d'en sauvegarder.
+.TP
+.BR serial.h (3v32)
+.B serial
+\(em un périphérique caractère : un flux de mots dans les deux sens, comme le
+terminal d'où l'on lance l'outil hôte.
+.PP
+Chaque fonction, structure et constante a sa propre page, qui ouvre la page de
+l'en-tête auquel elle appartient, de sorte que
+.B "man storage_read"
+et
+.B "man V32DEV_READY"
+fonctionnent.
+.SS Comment cela fonctionne
+Les 64 derniers Kio de la carte mémoire forment une
+.IR "boîte aux lettres" :
+quatre
+.I canaux
+qui contiennent chacun un anneau de mots de l'hôte vers le programme, un
+anneau du programme vers l'hôte, et quelques mots de contrôle. Le programme ne
+fait que lire et écrire la mémoire de la carte ; aucun port d'entrée ou de
+sortie n'intervient. Un émulateur corrigé maintient la boîte aux lettres
+synchronisée avec le fichier de la carte sur le disque, et un programme
+.I hôte
+(l'outil
+.B v32dev.py
+du projet) lit et écrit ce fichier et décide de ce qui se trouve à l'autre
+bout de chaque canal, à la manière des périphériques unix : un périphérique
+.B bloc
+(un disque), un périphérique
+.B caractère
+(un terminal), un
+.B tube
+ou un
+.B socket.
+L'hôte annonce la classe et le genre du périphérique d'un canal, et un
+programme dit quelle classe il attend.
+.PP
+Comme l'hôte ne voit que ce que le programme a écrit à la fin d'une image, et
+que le programme ne voit que ce que l'hôte a écrit au début d'une image, une
+requête et sa réponse prennent au moins une image. Les programmes de cette
+bibliothèque attendent donc en terminant des images, ou bien continuent à
+dessiner et regardent de nouveau à l'image suivante.
+.PP
+La description complète de la disposition et du protocole se trouve dans le
+fichier
+.I PROTOCOL.md
+des documents du projet.
+.SS Mise en place
+La carte est préparée sur l'hôte avant que l'émulateur ne la charge, et l'hôte
+dessert les périphériques pendant que le programme s'exécute :
+.PP
+.nf
+v32dev.py format game.memc \-\-ch0 storage \-\-ch1 serial
+v32dev.py serve  game.memc \-\-ch0 storage:notes.txt,bytes \-\-ch1 serial:stdio
+.fi
+.PP
+Lancez ensuite le programme dans un émulateur qui a le correctif v32dev, avec
+.I game.memc
+comme carte mémoire. L'hôte peut être démarré avant ou après le programme, et
+redémarré pendant qu'il s'exécute. Sans le correctif le programme fonctionne
+quand même : ses canaux signalent qu'il n'y a pas de boîte aux lettres active.
+.SS Programmes
+Un programme crée un périphérique sur un canal (de 0 à 3), appelle une fois sa
+fonction
+.B probe
+à chaque image (ou utilise les fonctions qui attendent, qui le font pour lui),
+puis s'en sert :
+.PP
+.RS
+.nf
+#include "video.h"
+#include "storage.h"
+
+void main()
+{
+    int [128] words;
+    storage* disk = storage_init( 0 );
+
+    if( storage_wait_ready( &disk, 600 ) )
+    {
+        storage_read_words( &disk, 0, words, 128 );
+        storage_write_words( &disk, 0, words, 128 );
+        storage_flush( &disk );
+    }
+
+    storage_free( &disk );
+
+    while( true )
+    {
+        end_frame();
+    }
+}
+.fi
+.RE
+.PP
+Il n'y a rien à lier. Les en-têtes sont installés à côté de ceux des DevTools
+de Vircon32, de sorte que
+.BR compile (1)
+les trouve avec un simple
+.B #include \(dqstorage.h\(dq
+et sans option, et ne compile que les fonctions que le programme appelle.
+.SS Où se trouvent les choses
+Une fois le projet installé (voir le
+.I README
+du projet) :
+.TP
+.I Vircon32/DevTools/include
+Les en-têtes, dans le répertoire où les DevTools placent les leurs.
+.TP
+.I /usr/local/share/man/man3
+Ces pages de manuel.
+.TP
+.I Vircon32/v32tools/docs/v32dev
+La documentation du projet, la description du protocole et le programme
+d'exemple.
+.PP
+L'outil hôte et le correctif de l'émulateur ne sont pas installés avec les
+en-têtes : ils se trouvent dans les répertoires
+.I tools
+et
+.I emulator/v32dev
+du projet.
+.SS Projet apparenté
+.B v32io
+est le frère de v32dev dans le même projet. Il transporte un clavier et une
+souris sur un port de manette, fonctionne sur du matériel réel et n'a besoin
+d'aucun correctif de l'émulateur. Son manuel, s'il est installé, commence à
+.B man v32io.
+.SH VOIR AUSSI
+.BR v32dev.h (3v32),
+.BR storage.h (3v32),
+.BR serial.h (3v32),
+.BR vircon32 (3v32),
+.BR memcard.h (3v32),
+.BR compile (1)
+.SH AUTEUR
+Matthew Haas, pour le projet v32io. La bibliothèque standard de Vircon32 sur
+laquelle il s'appuie a été écrite par Javier Carracedo
+.RI ( Carra ).

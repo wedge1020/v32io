@@ -1,0 +1,166 @@
+'\" -*- coding: UTF-8 -*-
+.TH V32DEV 3v32 "26 de noviembre de 2026" "v32dev 20261126-dev" "Biblioteca C de Vircon32"
+.SH NOMBRE
+v32dev \- archivos, un terminal y otros dispositivos para programas de Vircon32, a través de la tarjeta de memoria
+.SH SINOPSIS
+.nf
+.B #include \(dqstorage.h\(dq
+.B #include \(dqserial.h\(dq
+.fi
+.SH DESCRIPCIÓN
+Un programa de Vircon32 solo puede alcanzar lo que tiene la consola: vídeo,
+sonido, mandos y una tarjeta de memoria. El proyecto v32dev usa la tarjeta de
+memoria para dar a un programa una manera de intercambiar datos con el
+ordenador que ejecuta el emulador: leer y escribir un archivo, hablar con un
+terminal y, más adelante, usar una red. Esta página es la visión general de la
+biblioteca C que un programa usa para ello. Tiene tres cabeceras:
+.TP
+.BR v32dev.h (3v32)
+El núcleo. Averigua si la tarjeta de memoria lleva un buzón activo y si un
+anfitrión está atendiendo un canal del mismo, y mueve palabras o mensajes por
+el canal. No sabe nada de lo que significan los datos. Las otras dos lo
+incluyen.
+.TP
+.BR storage.h (3v32)
+.B storage
+\(em un dispositivo de bloques: un archivo del anfitrión, leído y escrito por
+sectores, o por palabras en cualquier posición. La forma de cargar datos en el
+emulador y de guardar datos desde él.
+.TP
+.BR serial.h (3v32)
+.B serial
+\(em un dispositivo de caracteres: un flujo de palabras en ambos sentidos,
+como el terminal desde el que se ejecuta la herramienta anfitriona.
+.PP
+Cada función, estructura y constante tiene su propia página que abre la página
+de la cabecera a la que pertenece, de modo que
+.B "man storage_read"
+y
+.B "man V32DEV_READY"
+funcionan.
+.SS Cómo funciona
+Los últimos 64 KiB de la tarjeta de memoria son un
+.IR buzón :
+cuatro
+.I canales
+que contienen cada uno un anillo de palabras del anfitrión al programa, un
+anillo del programa al anfitrión y algunas palabras de control. El programa
+solo lee y escribe memoria de la tarjeta; no interviene ningún puerto de
+entrada o salida. Un emulador parcheado mantiene el buzón sincronizado con el
+archivo de la tarjeta en disco, y un programa
+.I anfitrión
+(la herramienta
+.B v32dev.py
+del proyecto) lee y escribe ese archivo y decide qué hay en el otro extremo de
+cada canal, al modo de los dispositivos de unix: un dispositivo de
+.B bloques
+(un disco), un dispositivo de
+.B caracteres
+(un terminal), una
+.B tubería
+o un
+.B socket.
+El anfitrión anuncia la clase y el tipo del dispositivo de un canal, y un
+programa dice qué clase espera.
+.PP
+Como el anfitrión solo ve lo que el programa escribió al final de un fotograma,
+y el programa solo ve lo que el anfitrión escribió al principio de uno, una
+petición y su respuesta tardan al menos un fotograma. Por eso los programas de
+esta biblioteca o bien esperan terminando fotogramas, o bien siguen dibujando y
+vuelven a mirar en el fotograma siguiente.
+.PP
+La descripción completa de la disposición y del protocolo está en el archivo
+.I PROTOCOL.md
+de los documentos del proyecto.
+.SS Preparación
+La tarjeta se prepara en el anfitrión antes de que el emulador la cargue, y el
+anfitrión atiende los dispositivos mientras el programa se ejecuta:
+.PP
+.nf
+v32dev.py format game.memc \-\-ch0 storage \-\-ch1 serial
+v32dev.py serve  game.memc \-\-ch0 storage:notes.txt,bytes \-\-ch1 serial:stdio
+.fi
+.PP
+Después ejecute el programa en un emulador que tenga el parche v32dev, con
+.I game.memc
+como tarjeta de memoria. El anfitrión puede iniciarse antes o después del
+programa, y reiniciarse mientras este se ejecuta. Sin el parche el programa
+sigue funcionando: sus canales informan de que no hay un buzón activo.
+.SS Programas
+Un programa crea un dispositivo en un canal (de 0 a 3), llama una vez a su
+función
+.B probe
+en cada fotograma (o usa las funciones que esperan, que lo hacen por él), y
+después lo usa:
+.PP
+.RS
+.nf
+#include "video.h"
+#include "storage.h"
+
+void main()
+{
+    int [128] words;
+    storage* disk = storage_init( 0 );
+
+    if( storage_wait_ready( &disk, 600 ) )
+    {
+        storage_read_words( &disk, 0, words, 128 );
+        storage_write_words( &disk, 0, words, 128 );
+        storage_flush( &disk );
+    }
+
+    storage_free( &disk );
+
+    while( true )
+    {
+        end_frame();
+    }
+}
+.fi
+.RE
+.PP
+No hay nada que enlazar. Las cabeceras se instalan junto a las cabeceras de
+las DevTools de Vircon32, de modo que
+.BR compile (1)
+las encuentra con un simple
+.B #include \(dqstorage.h\(dq
+y sin opciones, y compila solo las funciones que llama el programa.
+.SS Dónde está cada cosa
+Después de instalar el proyecto (véase el
+.I README
+del proyecto):
+.TP
+.I Vircon32/DevTools/include
+Las cabeceras, en el directorio donde las DevTools dejan las suyas.
+.TP
+.I /usr/local/share/man/man3
+Estas páginas de manual.
+.TP
+.I Vircon32/v32tools/docs/v32dev
+La documentación del proyecto, la descripción del protocolo y el programa de
+ejemplo.
+.PP
+La herramienta anfitriona y el parche del emulador no se instalan con las
+cabeceras: están en los directorios
+.I tools
+y
+.I emulator/v32dev
+del proyecto.
+.SS Relacionado
+.B v32io
+es el hermano de v32dev en el mismo proyecto. Transporta un teclado y un ratón
+por un puerto de mando, funciona en hardware real y no necesita parche del
+emulador. Su manual, si está instalado, empieza en
+.B man v32io.
+.SH VÉASE TAMBIÉN
+.BR v32dev.h (3v32),
+.BR storage.h (3v32),
+.BR serial.h (3v32),
+.BR vircon32 (3v32),
+.BR memcard.h (3v32),
+.BR compile (1)
+.SH AUTOR
+Matthew Haas, para el proyecto v32io. La biblioteca estándar de Vircon32 sobre
+la que se apoya fue escrita por Javier Carracedo
+.RI ( Carra ).

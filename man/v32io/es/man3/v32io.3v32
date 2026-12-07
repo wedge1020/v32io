@@ -1,0 +1,133 @@
+'\" -*- coding: UTF-8 -*-
+.TH V32IO 3v32 "26 de noviembre de 2026" "v32io 20261126-dev" "Biblioteca C de Vircon32"
+.SH NOMBRE
+v32io \- teclado y ratón para programas de Vircon32, a través de los puertos de mando
+.SH SINOPSIS
+.nf
+.B #include \(dqkeyboard.h\(dq
+.B #include \(dqmouse.h\(dq
+.fi
+.SH DESCRIPCIÓN
+La consola Vircon32 tiene mandos y nada más para recibir entrada. El
+proyecto v32io añade más dispositivos transportando sus datos en los 11
+controles de un mando: un programa que conoce la codificación lee un puerto
+de mando y ve un teclado o un ratón. Esta página es la visión general de la
+biblioteca C que un programa usa para ello. Tiene tres cabeceras:
+.TP
+.BR v32io.h (3v32)
+El núcleo. Lee un mando y empaqueta sus 11 controles como los bits de un
+entero; no sabe nada de lo que significan. Las otras dos lo incluyen.
+.TP
+.BR keyboard.h (3v32)
+.B v32kbd
+\(em un teclado: pulsaciones y liberaciones de teclas por código de tecla,
+texto escrito con mayúsculas y bloqueo de mayúsculas aplicados, y caracteres
+escritos fuera de ASCII (letras acentuadas y caracteres de dibujo de cajas de
+la fuente de la BIOS).
+.TP
+.BR mouse.h (3v32)
+.B v32mouse
+\(em un ratón: un puntero con una posición, el movimiento de cada fotograma
+y tres botones.
+.PP
+Cada función y cada estructura tiene su propia página que abre la página de la
+cabecera a la que pertenece, de modo que
+.B "man v32kbd_read"
+y
+.B "man v32mouse_probe"
+funcionan.
+.SS Los dispositivos
+.TP
+.B Emulador
+El DesktopEmulator de Vircon32 con los parches de v32io (en el directorio
+.I emulator
+del proyecto) tiene los dispositivos
+.B v32kbd
+y
+.B v32mouse
+en su menú Gamepads, que usan el teclado y el ratón del ordenador.
+Seleccione uno para el puerto de mando que lee el programa. El teclado no
+puede usarse al mismo tiempo que el mando de teclado propio del emulador.
+.TP
+.B Adaptador
+El firmware RP2350\-USB\-A (en el directorio
+.I firmware
+del proyecto) funciona en una placa de tipo Raspberry Pi Pico 2. Se le conecta
+un teclado o un ratón USB, y se presenta al ordenador que ejecuta el emulador como un
+mando USB. Hardware real, un camino distinto al mismo programa.
+.PP
+En ambos casos el programa ve un mando. Nada en el programa dice cuál de los
+dos es.
+.SS Programas
+Un programa crea un dispositivo en un puerto de mando, llama una vez a su
+función
+.B probe
+en cada fotograma, y después lee lo que ha ocurrido:
+.PP
+.RS
+.nf
+#include "keyboard.h"
+
+void main()
+{
+    v32kbd* keyboard = v32kbd_init( SECOND_GAMEPAD_PORT );
+    int key = 0;
+
+    while( true )
+    {
+        v32kbd_probe( &keyboard );
+        key = v32kbd_read( &keyboard );
+        while( key > 0 )
+        {
+            /* use the key */
+            key = v32kbd_read( &keyboard );
+        }
+        end_frame();
+    }
+}
+.fi
+.RE
+.PP
+No hay nada que enlazar. Las cabeceras se instalan junto a las cabeceras de
+las DevTools de Vircon32, de modo que
+.BR compile (1)
+las encuentra con un simple
+.B #include \(dqkeyboard.h\(dq
+y sin opciones, y compila solo las funciones que llama el programa.
+.SS Dónde está cada cosa
+Después de instalar el proyecto (véase el
+.I README
+del proyecto):
+.TP
+.I Vircon32/DevTools/include
+Las cabeceras, en el directorio donde las DevTools dejan las suyas
+.RI ( /usr/local/Vircon32/DevTools/include
+en Linux y macOS, y
+.I DevTools/include
+bajo la carpeta de instalación en Windows).
+.TP
+.I /usr/local/share/man/man3
+Estas páginas de manual.
+.TP
+.I Vircon32/v32tools/docs/v32io
+La documentación del proyecto, la descripción de los protocolos y los
+programas de ejemplo.
+.SS Versión
+.B V32IO_VERSION
+y
+.B V32IO_VERSION_NUMBER
+(véase
+.BR v32io.h (3v32))
+dan la versión de las cabeceras con las que se construyó un programa. La fecha
+y la versión al principio de esta página indican la versión del manual.
+.SH VÉASE TAMBIÉN
+.BR v32io.h (3v32),
+.BR keyboard.h (3v32),
+.BR mouse.h (3v32),
+.BR vircon32 (3v32),
+.BR input.h (3v32),
+.BR compile (1)
+.SH AUTOR
+Matthew Haas, para el proyecto v32io. La biblioteca estándar de Vircon32 sobre
+la que se apoya fue escrita por Javier Carracedo
+.RI ( Carra ).

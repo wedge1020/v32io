@@ -12,9 +12,10 @@
 #       make test            checks that need nothing but this tree
 #       make realcheck       the end-to-end tests (needs the Vircon32 sources)
 #       make version         show the version and stamp it (see below)
+#       make version VERSION=YYYYMMDD-dev   set a new version, then stamp it
 #       make sysinstall      headers, manual pages, documents (may need sudo)
 #       make sysuninstall    remove them again
-#       make archive         v32io-project.zip
+#       make archive         ../v32io-project-YYYYMMDD.zip (YYYYMMDD from VERSION)
 #       make tarball         v32io-<version>.tar.gz
 #       make clean
 #
@@ -29,6 +30,9 @@
 #   The same, as targets: sysinstall-v32io, sysinstall-v32dev,
 #   sysinstall-both, and sysuninstall-v32io, sysuninstall-v32dev,
 #   sysuninstall-both. `make sysuninstall` removes what COMPONENTS names.
+#
+#   DEST_LANG=all|en|es|fr (default all) chooses the language of the manual
+#   overviews and documents that are installed: see "Install" below.
 #
 #   PREFIX (default /usr/local) and DESTDIR (for packaging) work as usual.
 #   The firmware (firmware/RP2350-USB-A, -USB-C, -USB-CM) and the DesktopEmulator patches
@@ -51,22 +55,75 @@ else
   $(error COMPONENTS must be v32io, v32dev or both (it is '$(COMPONENTS)'))
 endif
 
-# The version: the VERSION file is the single source (YYYYMMDD-dev or
-# YYYYMMDD-release), for both components. `make version` shows it and
-# stamps it, with today's date, into the headers (lib/*/Makefile do that
-# part) and the .TH line of every manual page. `make version
-# VERSION=20261101-release` sets a new one first. Portable between GNU and
-# BSD/macOS tools: no `sed -i` (BSD sed takes the script as the backup
-# suffix), no `date +%-d`.
-VERSION ?= $(shell cat VERSION 2>/dev/null)
+# The version. The VERSION file is the single source of the version
+# (YYYYMMDD-dev or YYYYMMDD-release), for both components.
+#
+#   make version                     READ the version from VERSION and stamp
+#                                    it everywhere it is quoted (nothing
+#                                    changes if it is already stamped)
+#   make version VERSION=20261201-release
+#                                    first WRITE that into VERSION, then stamp
+#                                    it the same way (V=... is the old spelling)
+#
+# Stamped: V32IO_VERSION and V32IO_VERSION_NUMBER in lib/v32io/v32io.h, the
+# "File version" date of every header of both libraries (lib/*/Makefile do
+# that part), the .TH line of every manual page in every language (with
+# the date in that language), and the READMEs that quote the version.
+# Portable between GNU and BSD/macOS tools: no `sed -i` (BSD sed takes the
+# script as the backup suffix), no `date +%-d`.
+FILE_VERSION := $(shell cat VERSION 2>/dev/null)
+ifeq ($(origin VERSION),command line)
+  NEW_VERSION := $(VERSION)
+else ifeq ($(origin V),command line)
+  NEW_VERSION := $(V)
+  VERSION := $(V)
+else
+  NEW_VERSION :=
+  VERSION := $(FILE_VERSION)
+endif
+# The date part (YYYYMMDD) of VERSION names the project archive:
+# "20261126-dev" -> ../v32io-project-20261126.zip
+ARCHDATE := $(shell echo '$(VERSION)' | sed 's/^\([0-9]\{8\}\).*/\1/')
 MANDATE := $(shell LC_ALL=C date +"%B %d, %Y" | sed 's/ 0\([1-9]\),/ \1,/')
 HDRDATE := $(shell LC_ALL=C date +%Y/%m/%d)
+# The same date in the translated pages' .TH line (man/<component>/es, /fr):
+# month names from a table, so the build does not depend on installed locales.
+MAN_D   := $(shell date +%d | sed 's/^0//')
+MAN_M   := $(shell date +%m | sed 's/^0//')
+MAN_Y   := $(shell date +%Y)
+MANDATE_ES := $(MAN_D) de $(word $(MAN_M),enero febrero marzo abril mayo junio julio agosto septiembre octubre noviembre diciembre) de $(MAN_Y)
+MANDATE_FR := $(if $(filter 1,$(MAN_D)),1er,$(MAN_D)) $(word $(MAN_M),janvier février mars avril mai juin juillet août septembre octobre novembre décembre) $(MAN_Y)
+
+# DEST_LANG chooses the documentation language `sysinstall` installs:
+#   all (default)  the English manual pages and documents, plus the
+#                  translations: the pages in the standard per-language trees
+#                  $(MANROOT)/es/man3 and $(MANROOT)/fr/man3 (so `man` picks
+#                  one from LANG), the documents side by side (README.es.md...)
+#   en             English only
+#   es / fr        that language: its manual overviews replace the English
+#                  ones in man3, and its documents are installed under the
+#                  plain names (README.md, LIBRARY.md). What is not translated
+#                  (the per-function pages, the protocol documents) stays
+#                  English, and is installed as it is.
+DEST_LANG ?= all
+ifeq ($(DEST_LANG),)
+DEST_LANG := all
+endif
+ifneq ($(filter $(DEST_LANG),all en es fr),$(DEST_LANG))
+$(error DEST_LANG must be all, en, es or fr (not '$(DEST_LANG)'))
+endif
 
 # The manual pages: man/<component>/man3, in section 3v32 (like the Vircon32
 # C library ones). A page that is only `.so <other page>` is an alias and has
 # no .TH line of its own.
 MAN3_v32io  := $(wildcard $(MANDIR)/v32io/man3/*.3v32)
 MAN3_v32dev := $(wildcard $(MANDIR)/v32dev/man3/*.3v32)
+# The translations (man/<component>/es/man3 and /fr/man3): the overview page
+# of the component, `man v32io` and `man v32dev`
+MAN3_ES_v32io  := $(wildcard $(MANDIR)/v32io/es/man3/*.3v32)
+MAN3_FR_v32io  := $(wildcard $(MANDIR)/v32io/fr/man3/*.3v32)
+MAN3_ES_v32dev := $(wildcard $(MANDIR)/v32dev/es/man3/*.3v32)
+MAN3_FR_v32dev := $(wildcard $(MANDIR)/v32dev/fr/man3/*.3v32)
 
 PREFIX  ?= /usr/local
 MANROOT ?= $(PREFIX)/share/man
@@ -92,6 +149,8 @@ INCDIR  ?= $(VIRCON32)/$(DEVTOOLS_DIRNAME)/include
 DOCROOT ?= $(VIRCON32)/v32tools/docs
 DOCDIR   = $(DOCROOT)/$(C)
 
+# (Not '*.patch': the DesktopEmulator patches under emulator/ are sources.
+# Only the *.patch files at the top, which `make` leaves behind, are skipped.)
 ARCHIVE_EXCLUDE = 'tests/v32io/build/*' 'lib/*/demos/build/*' 'build/*' '*.zip' '*.tar.gz' '*.tmp' '._*' '*/.DS_Store'
 
 .PHONY: all demos check test realcheck realcheck-v32io realcheck-v32dev version \
@@ -156,32 +215,47 @@ realcheck-v32dev:
 #   Version
 # ----------------------------------------------------------------------------
 
-# Show the version and stamp it, with today's date. In every manual page of
-# a component, a .TH line whose fourth field is "<component> <anything>"
-# becomes
-#     .TH <title> <section> "<Month day, year>" "<component> <VERSION>" ...
+# Show the version and stamp it, with today's date (see the top of this file
+# for what is stamped). In every manual page of a component, in any language,
+# a .TH line whose fourth field is "<component> <anything>" becomes
+#     .TH <title> <section> "<date>" "<component> <VERSION>" ...
 # (title, section and the fifth field are kept). Alias pages (.so) are left
-# alone. A page is rewritten only when its line actually changes, so its
+# alone. A file is rewritten only when its line actually changes, so its
 # mtime says when it was last stamped. Run after changing VERSION, before a
-# release.
+# release; `make version` by itself only reads VERSION, and `make version
+# VERSION=...` writes it first.
+README_DOCS = README.md README.es.md README.fr.md lib/v32io/README.md lib/v32io/README.es.md lib/v32io/README.fr.md
+VERSION_NUMBER = $(shell printf '%s' "$(VERSION)" | sed 's/^\([0-9]*\).*/\1/')
+
 version:
 	@case "$(VERSION)" in \
 	    [0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]-*) ;; \
 	    *) echo "bad VERSION '$(VERSION)': expected YYYYMMDD-dev or YYYYMMDD-release" >&2; exit 1 ;; \
 	esac
-	@if [ "`cat VERSION 2>/dev/null`" != "$(VERSION)" ]; then echo "$(VERSION)" > VERSION; echo "stamped VERSION"; fi
+	@if [ -n "$(NEW_VERSION)" ] && [ "`cat VERSION 2>/dev/null`" != "$(VERSION)" ]; then echo "$(VERSION)" > VERSION; echo "stamped VERSION"; fi
 	@for c in $(ALL_COMPONENTS); do \
 	    $(MAKE) --no-print-directory -C $(LIBDIR)/$$c version VERSION=$(VERSION) HDRDATE=$(HDRDATE) || exit 1; \
-	    for f in $(MANDIR)/$$c/man3/*.3v32; do \
+	    for f in $(MANDIR)/$$c/man3/*.3v32 $(MANDIR)/$$c/es/man3/*.3v32 $(MANDIR)/$$c/fr/man3/*.3v32; do \
+	        [ -f "$$f" ] || continue; \
 	        grep -q "^\.TH .* \"$$c [^\"]*\"" "$$f" || continue; \
-	        sed "s/^\(\.TH [^ ]* [^ ]*\) \"[^\"]*\" \"$$c [^\"]*\"/\1 \"$(MANDATE)\" \"$$c $(VERSION)\"/" \
+	        case "$$f" in */es/man3/*) d='$(MANDATE_ES)' ;; */fr/man3/*) d='$(MANDATE_FR)' ;; *) d='$(MANDATE)' ;; esac; \
+	        sed "s/^\(\.TH [^ ]* [^ ]*\) \"[^\"]*\" \"$$c [^\"]*\"/\1 \"$$d\" \"$$c $(VERSION)\"/" \
 	            "$$f" > "$$f.tmp" || exit 1; \
 	        if cmp -s "$$f" "$$f.tmp"; then rm -f "$$f.tmp"; \
 	        else mv "$$f.tmp" "$$f"; echo "stamped $$f"; fi; \
 	    done; \
 	done
+	@for f in $(README_DOCS); do \
+	    [ -f "$$f" ] || continue; \
+	    sed -e 's/\(`"\)[0-9]\{8\}-[a-z]*\("`\)/\1$(VERSION)\2/' \
+	        -e 's/\(`V32IO_VERSION_NUMBER` ([^`]*`\)[0-9]\{8\}\(`\)/\1$(VERSION_NUMBER)\2/' \
+	        -e 's/\((now `\|(ahora `\|(actuellement `\)[0-9]\{8\}-[a-z]*`/\1$(VERSION)`/' \
+	        "$$f" > "$$f.tmp" || exit 1; \
+	    if cmp -s "$$f" "$$f.tmp"; then rm -f "$$f.tmp"; \
+	    else mv "$$f.tmp" "$$f"; echo "stamped $$f"; fi; \
+	done
 	@echo "v32io and v32dev $(VERSION) ($(MANDATE))"
-	@for c in $(ALL_COMPONENTS); do grep -h '^\.TH' $(MANDIR)/$$c/man3/*.3v32 \
+	@for c in $(ALL_COMPONENTS); do grep -h '^\.TH' $(MANDIR)/$$c/man3/*.3v32 $(MANDIR)/$$c/es/man3/*.3v32 $(MANDIR)/$$c/fr/man3/*.3v32 \
 	    | sed 's/^\.TH \([^ ]*\) \([^ ]*\) \("[^"]*" "[^"]*"\).*/  \1(\2) \3/'; done
 
 # ----------------------------------------------------------------------------
@@ -266,8 +340,20 @@ install-component: demos
 	        chmod 0644 "$$dest.gz" || exit 1; \
 	    fi; \
 	done
-	umask 022; install -m 644 $(DOCFILES_$(C)) "$(DESTDIR)$(DOCDIR)/"
-	umask 022; install -m 644 $(LIBDIR)/$(C)/README.md "$(DESTDIR)$(DOCDIR)/LIBRARY.md"
+	@# the translated overview: in man3 itself (DEST_LANG=es|fr) or in the
+	@# per-language tree $(MANROOT)/<lang>/man3 (DEST_LANG=all)
+	@umask 022; for lang in es fr; do \
+	    case "$(DEST_LANG)" in all|$$lang) ;; *) continue ;; esac; \
+	    if [ "$(DEST_LANG)" = all ]; then dir="$(DESTDIR)$(MANROOT)/$$lang/man3"; else dir="$(DESTDIR)$(MANROOT)/man3"; fi; \
+	    if [ $$lang = es ]; then pages="$(MAN3_ES_$(C))"; else pages="$(MAN3_FR_$(C))"; fi; \
+	    install -d "$$dir" || exit 1; \
+	    for f in $$pages; do \
+	        rm -f "$$dir/$${f##*/}.gz"; \
+	        gzip -9 -n -c "$$f" > "$$dir/$${f##*/}.gz" || exit 1; \
+	        chmod 0644 "$$dir/$${f##*/}.gz" || exit 1; \
+	    done; \
+	done
+	umask 022; sh $(TOOLS)/install-docs.sh $(DEST_LANG) $(C) "$(DESTDIR)$(DOCDIR)" $(DOCFILES_$(C))
 	@umask 022; for d in $(DEMOS_$(C)); do \
 	    sed 's|"\.\./\([a-z0-9]*\.h\)"|"\1"|' $(LIBDIR)/$(C)/demos/$$d.c > "$(DESTDIR)$(DOCDIR)/demos/$$d.c" || exit 1; \
 	    chmod 0644 "$(DESTDIR)$(DOCDIR)/demos/$$d.c"; \
@@ -292,6 +378,12 @@ uninstall-component:
 	@for f in $(MAN3_$(C)); do \
 	    rm -f "$(DESTDIR)$(MANROOT)/man3/$${f##*/}" "$(DESTDIR)$(MANROOT)/man3/$${f##*/}.gz"; \
 	done
+	@# the translations, wherever DEST_LANG put them (and their folders, if left empty)
+	@for lang in es fr; do \
+	    if [ $$lang = es ]; then pages="$(MAN3_ES_$(C))"; else pages="$(MAN3_FR_$(C))"; fi; \
+	    for f in $$pages; do rm -f "$(DESTDIR)$(MANROOT)/$$lang/man3/$${f##*/}.gz"; done; \
+	    rmdir "$(DESTDIR)$(MANROOT)/$$lang/man3" "$(DESTDIR)$(MANROOT)/$$lang" 2>/dev/null; \
+	done; true
 	rm -rf "$(DESTDIR)$(DOCDIR)"
 	-@for d in $(addprefix "$(DESTDIR)",$(DOCPARENTS)) $(addprefix "$(DESTDIR)",$(INCDIR) $(INCPARENTS)); do \
 	    rmdir "$$d" 2>/dev/null && echo "removed empty $$d"; \
@@ -305,18 +397,26 @@ uninstall-component:
 # AppleDouble ._* files and extended attributes to the archive. -r matters:
 # without it a directory stores only its own entry and the archive silently
 # ships empty folders.
+# The archive is ../v32io-project-YYYYMMDD.zip, YYYYMMDD being the first 8
+# characters of VERSION (not today's date). It holds the tree as the
+# repository has it, dotfiles included (.github/, .gitignore, .gitattributes:
+# `zip -r *` would skip them), and neither build outputs, archives nor the
+# *.patch files left at the top (the patches under emulator/ are sources and stay).
 archive: clean
-	COPYFILE_DISABLE=1 zip -r -X ../v32io-project.zip * -x $(ARCHIVE_EXCLUDE)
+	@set -e; list=`ls -A | grep -v -e '^\.git$$' -e '\.zip$$' -e '\.tar\.gz$$' -e '\.patch$$' -e '^build$$'`; \
+	echo "../v32io-project-$(ARCHDATE).zip"; \
+	COPYFILE_DISABLE=1 zip -r -X ../v32io-project-$(ARCHDATE).zip $$list -x $(ARCHIVE_EXCLUDE) >/dev/null; \
+	unzip -l ../v32io-project-$(ARCHDATE).zip | tail -n 1
 
 tarball: clean
 	COPYFILE_DISABLE=1 tar --exclude='tests/v32io/build' --exclude='lib/*/demos/build' \
-	    --exclude='*.zip' --exclude='*.tar.gz' --exclude='._*' --exclude='.DS_Store' \
+	    --exclude=.git --exclude='*.zip' --exclude='*.tar.gz' --exclude='._*' --exclude='.DS_Store' \
 	    -czf ../v32io-$(VERSION).tar.gz -C .. "$(notdir $(CURDIR))"
 	mv ../v32io-$(VERSION).tar.gz .
 
 clean:
 	for c in $(ALL_COMPONENTS); do $(MAKE) -C $(LIBDIR)/$$c clean; done
 	rm -rf tests/v32io/build build
-	rm -f *.zip *.tar.gz ../v32io-project.zip
+	rm -f *.zip *.tar.gz *.patch ../v32io-project.zip ../v32io-project-*.zip
 # The cartridges in lib/*/demos/bin are part of the source tree (so they can
 # be used without the DevTools); `make` rebuilds them.

@@ -1,55 +1,29 @@
-# Prerequisites
-*.d
+# Release archives and the patch files `make` leaves at the top. (`make archive`
+# writes ../v32io-project-YYYYMMDD.zip, outside the tree.) The patches under
+# emulator/ ARE sources: only /*.patch, at the top, is ignored.
+*.zip
+*.tar.gz
+/*.patch
 
-# Object files
+# Build outputs: the demo programs' intermediate files (lib/*/demos/build) and
+# the end-to-end test builds, CMake build folders and install stages.
+# NOTE: the demo CARTRIDGES (lib/*/demos/bin/*.v32), the firmware images
+# (firmware/*/*.uf2) and the test vectors (tests/vectors/*.vec) are
+# committed on purpose; never ignore them.
+/lib/*/demos/build/
+/tests/v32io/build/
+/tests/v32dev/build/
+/build/
+/stage/
+/cmake-build-*/
+*.tmp
 *.o
-*.ko
-*.obj
-*.elf
+*.d
+__pycache__/
+*.pyc
 
-# Linker output
-*.ilk
-*.map
-*.exp
-
-# Precompiled Headers
-*.gch
-*.pch
-
-# Libraries
-*.lib
-*.a
-*.la
-*.lo
-
-# Shared objects (inc. Windows DLLs)
-*.dll
-*.so
-*.so.*
-*.dylib
-
-# Executables
-*.exe
-*.out
-*.app
-*.i*86
-*.x86_64
-*.hex
-
-# Debug files
-*.dSYM/
-*.su
-*.idb
-*.pdb
-
-# Kernel Module Compile Results
-*.mod*
-*.cmd
-.tmp_versions/
-modules.order
-Module.symvers
-Mkfile.old
-dkms.conf
-
-# debug information files
-*.dwo
+# Editor / OS litter
+.DS_Store
+._*
+*~
+*.swp
