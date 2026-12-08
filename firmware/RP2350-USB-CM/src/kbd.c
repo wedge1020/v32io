@@ -191,6 +191,12 @@ static void key_changed( uint8_t usage, bool pressed )
         if( out.act[i].kind == COMPOSE_CHAR )
           queue_push_char( out.act[i].code );
 
+#ifdef V32_LAYOUT_FILE
+        // a key that a keyboard layout reports as another key
+        else if( out.act[i].kind == COMPOSE_KEYAS )
+          queue_push( out.act[i].code, pressed );
+#endif
+
         else
         {
             uint8_t code = v32kbd_keycode( usage );

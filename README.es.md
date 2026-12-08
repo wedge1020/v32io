@@ -54,7 +54,9 @@ Cómo funcionan los dispositivos, los códigos de tecla, la codificación del
 movimiento y la API están en [`lib/v32io/README.es.md`](lib/v32io/README.es.md);
 los protocolos en [`docs/v32io/PROTOCOLS.md`](docs/v32io/PROTOCOLS.md); cómo
 escribir caracteres especiales en el adaptador en
-[`docs/v32io/COMPOSE.md`](docs/v32io/COMPOSE.md).
+[`docs/v32io/COMPOSE.md`](docs/v32io/COMPOSE.md); cómo compilar el adaptador para
+una distribución de teclado distinta de la de EE. UU. (español, alemán, francés,
+Dvorak... 350 en total) en [`docs/v32io/LAYOUTS.md`](docs/v32io/LAYOUTS.md).
 
 ## v32dev: archivos, un terminal y más a través de la tarjeta de memoria
 
@@ -212,7 +214,7 @@ instalan.
 ## Versión
 
 `VERSION` contiene la versión, para ambos componentes: la fecha de publicación
-como `AAAAMMDD`, y después `-dev` o `-release` (ahora `20261126-dev`). Es la
+como `AAAAMMDD`, y después `-dev` o `-release` (ahora `20261207-dev`). Es la
 única fuente de la versión.
 
 ```

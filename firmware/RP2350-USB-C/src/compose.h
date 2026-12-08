@@ -25,8 +25,11 @@
 // what to do with a key change: a list of actions, in order
 enum
 {
-    COMPOSE_KEY  = 0,   // report the key change as a key event, as it came
-    COMPOSE_CHAR = 1    // type character `code` (a BIOS font code)
+    COMPOSE_KEY   = 0,  // report the key change as a key event, as it came
+    COMPOSE_CHAR  = 1,  // type character `code` (a BIOS font code)
+    COMPOSE_KEYAS = 2   // report the key change as the key `code` (a v32kbd
+                        // key code), only with a keyboard layout: the key that
+                        // types that character on a US keyboard
 };
 
 typedef struct

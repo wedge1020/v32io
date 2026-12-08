@@ -190,7 +190,7 @@ def make_doc():
     w("A USB keyboard only tells the adapter *which key* was pressed, not what the")
     w("computer's keyboard layout makes of it, so the adapter has its own way of typing")
     w("the characters of the Vircon32 BIOS font that are not on a US keyboard. It is")
-    w("meant for a US layout, and it works with the **right Alt** key (AltGr; right")
+    w("meant for a US layout (for another layout, see `LAYOUTS.md`), and it works with the **right Alt** key (AltGr; right")
     w("Option on a Mac) and with **Alt codes** on the numeric keypad. Everything else")
     w("(letters, numbers, shift...) is unchanged, and so is any program that")
     w("doesn't read typed characters.")

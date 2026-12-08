@@ -27,8 +27,8 @@ traite selon son propre schéma.
 ## VERSION, COMPILATION ET INSTALLATION
 
 La bibliothèque a une version, `V32IO_VERSION` (une chaîne comme
-`"20261126-dev"` : la date de publication, puis `-dev` ou `-release`) et
-`V32IO_VERSION_NUMBER` (la date sous forme de nombre, `20261126`, à comparer à
+`"20261207-dev"` : la date de publication, puis `-dev` ou `-release`) et
+`V32IO_VERSION_NUMBER` (la date sous forme de nombre, `20261207`, à comparer à
 l'exécution : le compilateur C de Vircon32 n'a pas de `#if`). Toutes deux sont
 définies dans `v32io.h`, et y sont estampillées par `make version` à partir du
 fichier `VERSION` à la racine du projet, qui est la source unique de la version.

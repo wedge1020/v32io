@@ -275,7 +275,7 @@ jobs:
             need "v32tools/docs/$c/man3/$c.3v32"; need "v32tools/docs/$c/es/man3/$c.3v32"; need "v32tools/docs/$c/fr/man3/$c.3v32"
             need "v32tools/docs/$c/emulator/README.md"
           done
-          need v32tools/docs/v32io/PROTOCOLS.md; need v32tools/docs/v32io/COMPOSE.md; need v32tools/docs/v32dev/PROTOCOL.md
+          need v32tools/docs/v32io/PROTOCOLS.md; need v32tools/docs/v32io/COMPOSE.md; need v32tools/docs/v32io/LAYOUTS.md; need v32tools/docs/v32dev/PROTOCOL.md
           need v32tools/docs/v32io/demos/v32kbd.v32; need v32tools/docs/v32io/demos/v32mouse.v32; need v32tools/docs/v32dev/demos/storage.v32
           need v32tools/docs/v32io/firmware/RP2350-USB-A/v32io_pico.uf2
           need v32tools/docs/v32io/firmware/RP2350-USB-C/v32io_usb_c.uf2

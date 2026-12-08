@@ -42,6 +42,21 @@ pico_generate_pio_header(v32io_usb_c ${CMAKE_CURRENT_LIST_DIR}/src/ws2812.pio)
 
 target_include_directories(v32io_usb_c PRIVATE src)
 
+# Keyboard layout of the keyboard that will be plugged in (see
+# docs/v32io/LAYOUTS.md for the names): -DV32_LAYOUT=es, de, fr, us-dvorak...
+# Without it the adapter types as a US keyboard, with its AltGr compose layer.
+# (The tables are in ../layouts, shared by the adapters.)
+set(V32_LAYOUT "us" CACHE STRING "Keyboard layout (name of a table in firmware/layouts; us: none)")
+if(NOT V32_LAYOUT STREQUAL "us")
+    if(NOT EXISTS ${CMAKE_CURRENT_LIST_DIR}/../layouts/${V32_LAYOUT}.h)
+        message(FATAL_ERROR "V32_LAYOUT '${V32_LAYOUT}' is not a layout: see docs/v32io/LAYOUTS.md "
+                            "(the names are the files of firmware/layouts, without .h)")
+    endif()
+    target_include_directories(v32io_usb_c PRIVATE ${CMAKE_CURRENT_LIST_DIR}/../layouts)
+    target_compile_definitions(v32io_usb_c PRIVATE V32_LAYOUT_FILE="${V32_LAYOUT}.h")
+    message(STATUS "keyboard layout: ${V32_LAYOUT}")
+endif()
+
 target_link_libraries(v32io_usb_c PRIVATE
     pico_stdlib
     hardware_pio

@@ -1,5 +1,7 @@
 # v32io and v32dev
 
+**English** | [Español](README.es.md) | [Français](README.fr.md) <!-- langlinks -->
+
 Ways for a Vircon32 program to reach beyond the console: hardware accessories
 and emulator features, and the in-environment Vircon32 C drivers (headers you
 include into your CART or BIOS) that make use of them.
@@ -49,7 +51,9 @@ The conduit outside the console is one of:
 How the devices work, the key codes, the movement encoding and the API are in
 [`lib/v32io/README.md`](lib/v32io/README.md); the protocols in
 [`docs/v32io/PROTOCOLS.md`](docs/v32io/PROTOCOLS.md); typing special
-characters on the adapter in [`docs/v32io/COMPOSE.md`](docs/v32io/COMPOSE.md).
+characters on the adapter in [`docs/v32io/COMPOSE.md`](docs/v32io/COMPOSE.md);
+building the adapter for a keyboard layout other than US (Spanish, German, French,
+Dvorak... 350 of them) in [`docs/v32io/LAYOUTS.md`](docs/v32io/LAYOUTS.md).
 
 ## v32dev: files, a terminal and more through the memory card
 
@@ -85,13 +89,14 @@ that a part can be found, installed or left out on its own.
 | Folder | What is in it |
 | --- | --- |
 | `lib/v32io/`, `lib/v32dev/` | the Vircon32 C libraries (headers, demos, a `Makefile` and a README each); `lib/README.md` is the index |
-| `man/v32io/man3/`, `man/v32dev/man3/` | the manual pages of each component, section `3v32` |
+| `man/v32io/man3/`, `man/v32dev/man3/` | the manual pages of each component, section `3v32`; `man/<component>/es/man3/` and `fr/man3/` hold the Spanish and French translations of the overview page (`man v32io`, `man v32dev`) |
 | `docs/v32io/`, `docs/v32dev/` | protocol references (v32io: protocols, typing special characters; v32dev: the protocol) |
 | `emulator/v32io/`, `emulator/v32dev/`, `emulator/v32dev-server/` | the DesktopEmulator patches (`v32dev-server` is an addition to `v32dev`: the host built into the emulator) |
 | `tests/v32io/`, `tests/v32dev/` | the end-to-end tests of each component; see `tests/README.md` |
 | `firmware/` | RP2350-USB-A, -USB-C and -USB-CM adapter firmware (v32io only) |
-| `tools/` | `v32dev.py`, the v32dev host tool; the character table generator (v32io); `v32io-encode.py`, the reference protocol encoder (v32io; vectors in `tests/vectors/`); `check-firmware-sync.sh` (v32io); the manual page and version tools, which serve both |
+| `tools/` | `v32dev.py`, the v32dev host tool; the character table generator (v32io); `v32io-encode.py`, the reference protocol encoder (v32io; vectors in `tests/vectors/`); `check-firmware-sync.sh` (v32io); the manual page, version and document-install tools, which serve both |
 | `cmake/` | the CMake uninstall script |
+| `.github/` | the release workflow (`workflows/release-builds.yml`) and the text of the release page (`release-notes.md`) |
 
 ## Building and installing
 
@@ -109,11 +114,23 @@ make sysinstall COMPONENTS=v32dev # v32dev only
 make sysinstall COMPONENTS=both   # both
 make sysuninstall                 # remove what COMPONENTS names (same choices)
 make version                      # show the version and stamp it (see below)
-make archive                      # v32io-project.zip
+make archive                      # ../v32io-project-YYYYMMDD.zip (see below)
 ```
 
 `sysinstall-v32io`, `sysinstall-v32dev` and `sysinstall-both` (and the same with
 `sysuninstall`) are the same thing as targets.
+
+`DEST_LANG=all|en|es|fr` (default `all`) chooses the language of what is
+installed, for `make` and for CMake (`-DV32_DEST_LANG=...`):
+
+| `DEST_LANG` | Manual overview (`man v32io`, `man v32dev`) | Documents |
+| --- | --- | --- |
+| `all` | English in `man3`, Spanish and French in `<mandir>/es/man3` and `<mandir>/fr/man3` (`man` picks one from `LANG`; `man -L es v32io`) | `README.md`, `README.es.md`, `README.fr.md`, `LIBRARY.md`, `LIBRARY.es.md`, `LIBRARY.fr.md` |
+| `en` | English | the English ones |
+| `es`, `fr` | that language, in `man3` instead of the English page | that language, under the plain names (`README.md`, `LIBRARY.md`) |
+
+The per-function manual pages and the protocol documents are English only, and
+are installed in every case. (`make sysinstall DEST_LANG=es`, for example.)
 
 ```
 mkdir build && cd build
@@ -179,21 +196,54 @@ man v32kbd_read       man V32KEY_PAGE_HIGH   man storage_read      man V32DEV_RE
 
 They are in `man/v32io/man3` and `man/v32dev/man3`; the alias pages are
 written by `tools/gen-manaliases.py` and checked by `tools/lint-man.py`
-(neither mandoc nor groff are needed for that).
+(neither mandoc nor groff are needed for that). The overview pages `man v32io`
+and `man v32dev` are also in Spanish and French, in `man/<component>/es/man3`
+and `man/<component>/fr/man3`: see `DEST_LANG` above for how they are installed.
 
 ## Version
 
 `VERSION` holds the version, for both components: the release date as
-`YYYYMMDD`, then `-dev` or `-release` (now `20261014-dev`). `make version`
-stamps it, and today's date, into `lib/v32io/v32io.h` (`V32IO_VERSION` and
-`V32IO_VERSION_NUMBER`, which programs can read), the `File version` banner of
-each header of both libraries, and the `.TH` line of every manual page (which
-says `v32io <version>` or `v32dev <version>`). To release:
+`YYYYMMDD`, then `-dev` or `-release` (now `20261207-dev`). It is the single
+source of the version.
 
 ```
-make version VERSION=20261101-release
+make version                          # read VERSION and stamp it everywhere
+make version VERSION=20261201-release # write VERSION first, then stamp it
 ```
 
-(this also writes `VERSION`). CMake, `cpack` and the package names read the
-same file. (`V32DEV_VERSION` in `v32dev.h` is the version of the mailbox
-*protocol*, not of the release.)
+Both stamp the version, and today's date, into `lib/v32io/v32io.h`
+(`V32IO_VERSION` and `V32IO_VERSION_NUMBER`, which programs can read), the
+`File version` banner of each header of both libraries, the `.TH` line of every
+manual page in every language (which says `v32io <version>` or
+`v32dev <version>`, with the date in that language), and the version quoted in
+the READMEs. Plain `make version` only reads `VERSION`: run again, it changes
+nothing and reports the version and the pages. (`V=...` is an older spelling of
+`VERSION=...`.) `make test` checks that everything agrees. CMake, `cpack` and the
+package names read the same file. (`V32DEV_VERSION` in `v32dev.h` is the
+version of the mailbox *protocol*, not of the release.)
+
+## Archive and release
+
+`make archive` makes `../v32io-project-YYYYMMDD.zip`, where `YYYYMMDD` is the
+date part of `VERSION` (not today's date): the tree as the repository has it,
+including `.github/` and `.gitignore`, without build outputs, archives or the
+`*.patch` files at the top. `make clean` removes the build outputs, `*.zip`,
+`*.tar.gz`, the top-level `*.patch` and any older `../v32io-project*.zip`. The
+`.patch` files under `emulator/` are sources, and stay.
+
+The GitHub workflow `.github/workflows/release-builds.yml` (run it by hand with
+`test` or `release`) has nothing to compile: it checks the version stamps and
+packages `v32io-<VERSION>.zip`, which unpacks into the `Vircon32` folder (the
+headers into `DevTools/include`, as `make sysinstall` puts them, and the
+documents, manual pages, host tools, demo cartridges and adapter firmware
+images into `v32tools`). Its text for the release page is
+`.github/release-notes.md`.
+
+## Translations
+
+This README, the README of each library (`lib/v32io/README.md`,
+`lib/v32dev/README.md`) and the manual overviews `man v32io` and `man v32dev`
+are available in English, Spanish and French. The manual pages of the
+individual functions and constants, the protocol documents (`docs/`), the
+index `lib/README.md`, the README files of the firmware and the emulator patches, and the test
+documentation are in English only.

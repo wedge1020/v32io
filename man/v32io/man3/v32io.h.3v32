@@ -1,4 +1,4 @@
-.TH V32IO.H 3v32 "November 28, 2026" "v32io 20261128-dev" "Vircon32 C Library"
+.TH V32IO.H 3v32 "December 7, 2026" "v32io 20261207-dev" "Vircon32 C Library"
 .SH NAME
 v32io.h \- v32io core: read a gamepad as a data channel
 .SH SYNOPSIS

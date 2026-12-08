@@ -112,9 +112,12 @@ Where characters come from:
    presses). Rejected: a press would make old libraries queue ghost key
    presses, and old programs would type garbage.
 5. **Layouts in the adapter** (keyboard-layout tables for several
-   languages). Too large and not what the adapter is for; the compose layer
-   covers the whole font from a US keyboard, and a layout can still be added
-   later as a table for `compose_key()`.
+   languages). First left out as too large, with the compose layer covering
+   the whole font from a US keyboard. A layout is only about 200 bytes of
+   table, though, and only one is built into the firmware, so it was added
+   afterwards (`docs/v32io/LAYOUTS.md`) with no change to the protocol: a key
+   is still reported as a key when a US key would make the program type the
+   same character, and as a typed character otherwise.
 
 Library side: `v32kbd_read()` returns the BIOS code (plus `V32KBD_GLYPH`
 below 32 so it can't be confused with a key code) and `v32kbd_glyph(value)`

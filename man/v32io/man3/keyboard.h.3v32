@@ -1,4 +1,4 @@
-.TH KEYBOARD.H 3v32 "November 28, 2026" "v32io 20261128-dev" "Vircon32 C Library"
+.TH KEYBOARD.H 3v32 "December 7, 2026" "v32io 20261207-dev" "Vircon32 C Library"
 .SH NAME
 keyboard.h \- v32kbd: read a keyboard through a gamepad port
 .SH SYNOPSIS

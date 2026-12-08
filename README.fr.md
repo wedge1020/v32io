@@ -55,7 +55,9 @@ Le fonctionnement des périphériques, les codes de touches, le codage du
 mouvement et l'API sont dans [`lib/v32io/README.fr.md`](lib/v32io/README.fr.md) ;
 les protocoles dans [`docs/v32io/PROTOCOLS.md`](docs/v32io/PROTOCOLS.md) ; la
 saisie de caractères spéciaux sur l'adaptateur dans
-[`docs/v32io/COMPOSE.md`](docs/v32io/COMPOSE.md).
+[`docs/v32io/COMPOSE.md`](docs/v32io/COMPOSE.md) ; la compilation de l'adaptateur pour
+une disposition de clavier autre que US (espagnol, allemand, français, Dvorak...
+350 au total) dans [`docs/v32io/LAYOUTS.md`](docs/v32io/LAYOUTS.md).
 
 ## v32dev : fichiers, un terminal et plus encore par la carte mémoire
 
@@ -215,8 +217,8 @@ ci-dessus pour leur installation.
 ## Version
 
 `VERSION` contient la version, pour les deux composants : la date de publication
-sous la forme `AAAAMMJJ`, puis `-dev` ou `-release` (actuellement
-`20261126-dev`). C'est la source unique de la version.
+sous la forme `AAAAMMJJ`, puis `-dev` ou `-release`
+(actuellement `20261207-dev`). C'est la source unique de la version.
 
 ```
 make version                          # lit VERSION et l'estampille partout

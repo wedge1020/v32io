@@ -35,6 +35,15 @@ Build the firmware mouse with `-DMOUSE_STEP_MS=7` and it passes.
 - `compose_test`: the adapter's compose layer (AltGr, dead keys, Alt
   codes) against the tables in `docs/v32io/COMPOSE.md`, 19,000 checks, no
   console needed.
+- `layout_test.py` (optional, needs `TINYUSB=` and libxkbcommon with its
+  keyboard data): the adapter's keyboard layouts (`firmware/layouts`, see
+  `docs/v32io/LAYOUTS.md`), every one built into the compose layer. For every
+  key and every combination of Shift, AltGr and caps lock, and for every dead
+  key then each letter, space and itself, it compares what a program reading
+  `keyboard.h` would get with what libxkbcommon says the layout types
+  (250,000 checks). The model of `keyboard.h` reads the shift table out of
+  `lib/v32io/keyboard.h`. `tests/layouts/check.py`, with `make test`, checks
+  the generated files themselves and needs nothing.
 - `emutest` (optional, `EMU=`): the patched DesktopEmulator's own `v32kbd`
   code (`GamepadsInput.cpp`, with `v32io.patch` applied), driven with
   synthetic SDL key and text events, against the same console logic and

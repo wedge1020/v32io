@@ -1,5 +1,5 @@
 '\" -*- coding: UTF-8 -*-
-.TH V32DEV 3v32 "26 de noviembre de 2026" "v32dev 20261126-dev" "Biblioteca C de Vircon32"
+.TH V32DEV 3v32 "7 de diciembre de 2026" "v32dev 20261207-dev" "Biblioteca C de Vircon32"
 .SH NOMBRE
 v32dev \- archivos, un terminal y otros dispositivos para programas de Vircon32, a través de la tarjeta de memoria
 .SH SINOPSIS

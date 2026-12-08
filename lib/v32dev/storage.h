@@ -3,7 +3,7 @@
 
 //////////////////////////////////////////////////////////////////////////////
 //
-// v32tools/v32dev library: "storage.h"          File version: 2026/11/28
+// v32tools/v32dev library: "storage.h"          File version: 2026/12/07
 // ----------------------------------------------------------------------
 //
 // This file contains all definitions and functions needed by programs to

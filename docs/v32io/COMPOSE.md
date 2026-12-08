@@ -5,7 +5,7 @@
 A USB keyboard only tells the adapter *which key* was pressed, not what the
 computer's keyboard layout makes of it, so the adapter has its own way of typing
 the characters of the Vircon32 BIOS font that are not on a US keyboard. It is
-meant for a US layout, and it works with the **right Alt** key (AltGr; right
+meant for a US layout (for another layout, see `LAYOUTS.md`), and it works with the **right Alt** key (AltGr; right
 Option on a Mac) and with **Alt codes** on the numeric keypad. Everything else
 (letters, numbers, shift...) is unchanged, and so is any program that
 doesn't read typed characters.

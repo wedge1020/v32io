@@ -86,6 +86,9 @@ cmake -DPICO_SDK_PATH=/path/to/pico-sdk ..
 make
 ```
 
+For a keyboard that is not a US one, add its layout: `-DV32_LAYOUT=es` (see
+"KEYBOARD LAYOUTS" in [`../RP2350-USB-A/README.md`](../RP2350-USB-A/README.md)).
+
 This produces `v32io_usb_c.uf2`. (`-DPICO_PIO_USB_PATH=<dir>` if Pico-PIO-USB
 is somewhere else.)
 
