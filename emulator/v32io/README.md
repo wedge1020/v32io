@@ -68,6 +68,34 @@ has (Windows-1252 letters and symbols, plus the box drawing characters).
 Programs read them with `v32kbd_read()` / `v32kbd_glyph()` from the C
 library (see `lib/v32io/README.md`); older programs ignore them.
 
+## keyboard layouts
+
+`v32kbd` needs no layout setting: it takes the layout from the operating
+system, through the text the system types with each key (SDL's
+`SDL_TEXTINPUT`). Spanish, German, French, Dvorak... any layout works, with
+no build option and no menu entry (the adapter firmware is a different case:
+a USB keyboard cannot tell it, so it is built for a layout, see
+`../../docs/v32io/LAYOUTS.md`). Both follow the same rules:
+
+* If a key of a US keyboard would give the character that was typed (with the
+  Shift and caps lock the keyboard has), that *key* is reported: on a French
+  keyboard the key labelled `A` is the key `a`, and on a Spanish one the key
+  labelled `-` is the key `-`, wherever they are. Programs that read keys, and
+  programs written for the US keyboard, work as they always did.
+* Otherwise the *typed character* is reported: `ñ`, `@` with AltGr, `/` which
+  is Shift + 7 on a Spanish keyboard. Characters the BIOS font has no glyph for
+  are not typed at all.
+* Dead keys report nothing by themselves; the accented letter, or the accent
+  and then the key if they do not combine, comes with the next key.
+* Control, the left Alt and the GUI key held make keys be reported by position
+  (shortcuts do not depend on the layout). The right Alt is AltGr. On Mac both
+  Option keys type characters.
+
+A key press waits for the text it types (SDL normally sends it right after
+the key), so a key that types nothing is not reported. An input method that
+sends its text only after the next key event makes that key be lost. The unit tests are `tests/v32io/emutest.cpp` and, for 29
+layouts, `tests/v32io/emulator_layout_test.py`.
+
 `mkpatch.sh <pristine tree> <patched tree> > v32io.patch` regenerates the
 patch.
 

@@ -50,12 +50,30 @@ static void frame()
     Console.RunNextFrame();
 }
 
+// the modifiers SDL reports with every key event: those held, as the event
+// is made (a modifier key's own press already counts)
+static Uint16 mods = 0;
+
 static void key( SDL_Scancode sc, bool down, bool repeat = false )
 {
+    Uint16 bit = 0;
+    
+    switch( sc )
+    {
+        case SDL_SCANCODE_LSHIFT: bit = KMOD_LSHIFT; break;
+        case SDL_SCANCODE_LCTRL:  bit = KMOD_LCTRL;  break;
+        case SDL_SCANCODE_LALT:   bit = KMOD_LALT;   break;
+        case SDL_SCANCODE_RALT:   bit = KMOD_RALT;   break;
+        default: break;
+    }
+    
+    if( down ) mods |= bit; else mods &= ~bit;
+    
     SDL_Event E;
     memset( &E, 0, sizeof E );
     E.type = down? SDL_KEYDOWN : SDL_KEYUP;
     E.key.keysym.scancode = sc;
+    E.key.keysym.mod = mods;
     E.key.repeat = repeat;
     Gamepads.ProcessEvent( E );
 }
@@ -160,15 +178,15 @@ int main( int argc, char** argv )
     // ---- dead key: no text for the dead key itself, then the combined letter
     key( SDL_SCANCODE_APOSTROPHE, true );  key( SDL_SCANCODE_APOSTROPHE, false );
     key( SDL_SCANCODE_A, true );  text( "\xC3\xA1" );  key( SDL_SCANCODE_A, false );
-    expect( "dead key", { '\'' + PRESS, '\'', 0xE1 + TEXT } );
+    expect( "dead key", { 0xE1 + TEXT } );
 
     // ---- text with no key (an input method)
     text( "\xC3\xB1" );
     expect( "standalone text", { 0xF1 + TEXT } );
 
-    // ---- text that is not in the font is dropped; its key still counts
+    // ---- text that is not in the font types nothing, and neither does its key
     key( SDL_SCANCODE_Q, true );  text( "\xE4\xB8\xAD" );  key( SDL_SCANCODE_Q, false );
-    expect( "not in font", { 'q' + PRESS, 'q' } );
+    expect( "not in font", {} );
 
     // ---- retriggers: not reported, nor their text
     key( SDL_SCANCODE_SEMICOLON, true );  text( "\xC3\xB6" );
@@ -182,11 +200,19 @@ int main( int argc, char** argv )
     key( SDL_SCANCODE_A, false );
     expect( "no ascii retrigger", { 'a' + PRESS, 'a' } );
 
-    // ---- a key press waiting for text when the frame ends is a plain key
+    // ---- a key press waiting for text stays waiting when the frame ends (the
+    //      host may send the text later), and the text still settles it
+    key( SDL_SCANCODE_B, true );
+    drain( 5 );
+    text( "b" );
+    key( SDL_SCANCODE_B, false );
+    expect( "late text", { 'b' + PRESS, 'b' } );
+    
+    // ---- no text at all: a dead key, or a key the layout does not type with
     key( SDL_SCANCODE_B, true );
     drain( 5 );
     key( SDL_SCANCODE_B, false );
-    expect( "pending at frame end", { 'b' + PRESS, 'b' } );
+    expect( "no text", {} );
 
     // ---- ctrl + key makes no text
     key( SDL_SCANCODE_LCTRL, true );  key( SDL_SCANCODE_C, true );  key( SDL_SCANCODE_C, false );
@@ -206,6 +232,76 @@ int main( int argc, char** argv )
     key( SDL_SCANCODE_SEMICOLON, false );
     expect( "stale replaced key", { 0xF6 + TEXT, ';' + PRESS, ';' } );
 
+    // ---- other layouts: keys at the wrong place of a US keyboard. These are
+    //      what a Spanish keyboard types (the layout is not told to the emulator)
+    // minus is where the US slash is, and with shift it types underscore
+    key( SDL_SCANCODE_SLASH, true );  text( "-" );  key( SDL_SCANCODE_SLASH, false );
+    expect( "es minus", { '-' + PRESS, '-' } );
+    
+    key( SDL_SCANCODE_LSHIFT, true );  key( SDL_SCANCODE_SLASH, true );  text( "_" );
+    key( SDL_SCANCODE_SLASH, false );  key( SDL_SCANCODE_LSHIFT, false );
+    expect( "es underscore", { 6 + PRESS, '-' + PRESS, '-', 6 } );
+    
+    // double quote is shift + 2, but its US key (apostrophe) takes the shift too
+    key( SDL_SCANCODE_LSHIFT, true );  key( SDL_SCANCODE_2, true );  text( "\"" );
+    key( SDL_SCANCODE_2, false );  key( SDL_SCANCODE_LSHIFT, false );
+    expect( "es double quote", { 6 + PRESS, '\'' + PRESS, '\'', 6 } );
+    
+    // slash is shift + 7: no US key types it with shift held, so it is typed
+    key( SDL_SCANCODE_LSHIFT, true );  key( SDL_SCANCODE_7, true );  text( "/" );
+    key( SDL_SCANCODE_7, false );  key( SDL_SCANCODE_LSHIFT, false );
+    expect( "es slash", { 6 + PRESS, '/' + TEXT, 6 } );
+    
+    // AltGr + 2 is at sign (a US shift + 2): typed, as no shift is held
+    key( SDL_SCANCODE_RALT, true );  key( SDL_SCANCODE_2, true );  text( "@" );
+    key( SDL_SCANCODE_2, false );  key( SDL_SCANCODE_RALT, false );
+    expect( "es at sign", { 26 + PRESS, '@' + TEXT, 26 } );
+    
+    // the extra key of ISO keyboards: less than is not a US key without shift
+    key( SDL_SCANCODE_NONUSBACKSLASH, true );  text( "<" );  key( SDL_SCANCODE_NONUSBACKSLASH, false );
+    expect( "iso less than", { '<' + TEXT } );
+    
+    key( SDL_SCANCODE_LSHIFT, true );  key( SDL_SCANCODE_NONUSBACKSLASH, true );  text( ">" );
+    key( SDL_SCANCODE_NONUSBACKSLASH, false );  key( SDL_SCANCODE_LSHIFT, false );
+    expect( "iso greater than", { 6 + PRESS, '.' + PRESS, '.', 6 } );
+    
+    // a French keyboard: the key labelled A types q (US key q is the same
+    // key, in another place): the reported key is the one that types it
+    key( SDL_SCANCODE_Q, true );  text( "a" );  key( SDL_SCANCODE_Q, false );
+    expect( "fr a", { 'a' + PRESS, 'a' } );
+    
+    // the key moved, its release is still the key it reported: even if
+    // another key types the character of the first while it is held
+    key( SDL_SCANCODE_Q, true );  text( "a" );
+    key( SDL_SCANCODE_A, true );  text( "q" );
+    key( SDL_SCANCODE_Q, false );  key( SDL_SCANCODE_A, false );
+    expect( "fr a and q", { 'a' + PRESS, 'q' + PRESS, 'a', 'q' } );
+    
+    // caps lock on (the console does it from the key): a US key whose caps
+    // lock letter is the text is the same key
+    key( SDL_SCANCODE_CAPSLOCK, true );  key( SDL_SCANCODE_CAPSLOCK, false );
+    mods |= KMOD_CAPS;
+    key( SDL_SCANCODE_A, true );  text( "A" );  key( SDL_SCANCODE_A, false );
+    key( SDL_SCANCODE_SEMICOLON, true );  text( "\xC3\x91" );  key( SDL_SCANCODE_SEMICOLON, false );
+    mods &= ~KMOD_CAPS;
+    key( SDL_SCANCODE_CAPSLOCK, true );  key( SDL_SCANCODE_CAPSLOCK, false );
+    expect( "caps lock", { 5 + PRESS, 5, 'a' + PRESS, 'a', 0xD1 + TEXT, 5 + PRESS, 5 } );
+    
+    // a dead key that does not combine: the accent, then the key (as two
+    // texts, or as one)
+    key( SDL_SCANCODE_APOSTROPHE, true );  key( SDL_SCANCODE_APOSTROPHE, false );
+    key( SDL_SCANCODE_X, true );  text( "\xC2\xB4" );  text( "x" );  key( SDL_SCANCODE_X, false );
+    expect( "dead key then x", { 0xB4 + TEXT, 'x' + TEXT } );
+    
+    key( SDL_SCANCODE_APOSTROPHE, true );  key( SDL_SCANCODE_APOSTROPHE, false );
+    key( SDL_SCANCODE_X, true );  text( "\xC2\xB4x" );  key( SDL_SCANCODE_X, false );
+    expect( "dead key then x, one text", { 0xB4 + TEXT, 'x' + TEXT } );
+    
+    // left Alt is a shortcut: the key by position, whatever text it types
+    key( SDL_SCANCODE_LALT, true );  key( SDL_SCANCODE_SEMICOLON, true );  text( "\xC3\xB1" );
+    key( SDL_SCANCODE_SEMICOLON, false );  key( SDL_SCANCODE_LALT, false );
+    expect( "left alt", { 12 + PRESS, ';' + PRESS, ';', 12 } );
+    
     // ---- queue overflow with no program reading: characters stay whole
     for( int i = 0; i < 400; i++ ) { text( "\xC3\xA9" ); if( i % 7 == 0 ) { text( "\xE2\x82\xAC" ); } }
     drain( 700 );

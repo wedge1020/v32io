@@ -44,6 +44,7 @@ Build the firmware mouse with `-DMOUSE_STEP_MS=7` and it passes.
   (250,000 checks). The model of `keyboard.h` reads the shift table out of
   `lib/v32io/keyboard.h`. `tests/layouts/check.py`, with `make test`, checks
   the generated files themselves and needs nothing.
+- `emulator_layout_test.py` (optional, needs the patched sources, SDL2 headers and libxkbcommon; see its top): the emulator's `v32kbd` on 29 layouts, 13,327 checks that what a program reads is what the layout types, with `emulator_harness.cpp`.
 - `emutest` (optional, `EMU=`): the patched DesktopEmulator's own `v32kbd`
   code (`GamepadsInput.cpp`, with `v32io.patch` applied), driven with
   synthetic SDL key and text events, against the same console logic and
