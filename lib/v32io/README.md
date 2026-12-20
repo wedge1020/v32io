@@ -27,8 +27,8 @@ it according to its specific scheme.
 ## VERSION, BUILDING AND INSTALLING
 
 The library has a version, `V32IO_VERSION` (a string such as
-`"20261207-dev"`: the release date, then `-dev` or `-release`) and
-`V32IO_VERSION_NUMBER` (the date as a number, `20261207`, to compare at
+`"20261220-dev"`: the release date, then `-dev` or `-release`) and
+`V32IO_VERSION_NUMBER` (the date as a number, `20261220`, to compare at
 run time: the Vircon32 C compiler has no `#if`). Both are defined in
 `v32io.h`, and stamped there by `make version` from the `VERSION` file at
 the top of the project, which is the single source of the version.
