@@ -131,7 +131,7 @@ int main( int argc, char** argv )
     for( int p = 0; p < Constants::GamepadPorts; p++ )
       Gamepads.MappedGamepads[ p ].Type = DeviceTypes::NoDevice;
     Gamepads.MappedGamepads[ 1 ].Type = DeviceTypes::V32Kbd;
-    Gamepads.AssignInputDevices();
+    Gamepads.AssignAllInputDevices();
 
     for( int i = 0; i < 2000 && results < 0; i++ )
     {
