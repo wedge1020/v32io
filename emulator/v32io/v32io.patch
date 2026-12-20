@@ -29,7 +29,7 @@
              if( DisableKeyboard )
                ImGui::PushStyleVar(ImGuiStyleVar_Alpha, ImGui::GetStyle().Alpha * 0.5f);
 @@ -1052,7 +1053,41 @@
-                 Gamepads.AssignInputDevices();
+                 Gamepads.AssignAllInputDevices();
              }
              
 -            if( KeyboardIsUsed && Gamepads.MappedGamepads[ Gamepad ].Type != DeviceTypes::Keyboard )
@@ -47,7 +47,7 @@
 +            if( ImGui::MenuItem( V32KBD_PROFILE_NAME, nullptr, OptionSelected, !DisableV32Kbd ) )
 +            {
 +                Gamepads.MappedGamepads[ Gamepad ].Type = DeviceTypes::V32Kbd;
-+                Gamepads.AssignInputDevices();
++                Gamepads.AssignAllInputDevices();
 +            }
 +            
 +            if( DisableV32Kbd )
@@ -64,7 +64,7 @@
 +            if( ImGui::MenuItem( V32MOUSE_PROFILE_NAME, nullptr, OptionSelected, !DisableV32Mouse ) )
 +            {
 +                Gamepads.MappedGamepads[ Gamepad ].Type = DeviceTypes::V32Mouse;
-+                Gamepads.AssignInputDevices();
++                Gamepads.AssignAllInputDevices();
 +            }
 +            
 +            if( DisableV32Mouse )
@@ -1587,7 +1587,7 @@
          
 @@ -201,6 +449,29 @@
          void CloseAllJoysticks();
-         void AssignInputDevices();
+         void AssignAllInputDevices();
          
 +        // queries on device usage (-1 = not used in any gamepad)
 +        int GetKeyboardGamepad();
