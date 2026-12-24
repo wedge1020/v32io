@@ -27,8 +27,8 @@ it according to its specific scheme.
 ## VERSION, BUILDING AND INSTALLING
 
 The library has a version, `V32IO_VERSION` (a string such as
-`"20261220-dev"`: the release date, then `-dev` or `-release`) and
-`V32IO_VERSION_NUMBER` (the date as a number, `20261220`, to compare at
+`"20261223-dev"`: the release date, then `-dev` or `-release`) and
+`V32IO_VERSION_NUMBER` (the date as a number, `20261223`, to compare at
 run time: the Vircon32 C compiler has no `#if`). Both are defined in
 `v32io.h`, and stamped there by `make version` from the `VERSION` file at
 the top of the project, which is the single source of the version.
@@ -72,7 +72,8 @@ French (`man/v32io/es`, `man/v32io/fr`); the other pages are English.
 | `v32kbd.c`   | keyboard test program: type text on screen              |
 | `v32mouse.c` | mouse test program: draw on screen                      |
 
-Both expect the device in **Gamepad 4** (port id 3), as their source says.
+The keyboard is expected in **Gamepad 3** (port id 2) and the mouse in
+**Gamepad 4** (port id 3), the usual places in all the v32 tools.
 
 A program  includes only the  driver(s) it  needs; each one  includes the
 core. Keyboard and  mouse can be used  at the same time, each  on its own
@@ -117,7 +118,7 @@ of  a gamepad  with a  small in-RAM  machine code  routine and  keeps the
 packed controls of the latest probe and the one before it.
 
 ```
-v32io *io = v32io_init (SECOND_GAMEPAD_PORT);
+v32io *io = v32io_init (THIRD_GAMEPAD_PORT);
 
 while (true)
 {
@@ -295,7 +296,7 @@ layouts) lets you type them.
 Typical use:
 
 ```
-v32kbd *keyboard  = v32kbd_init (SECOND_GAMEPAD_PORT);  // port id 1
+v32kbd *keyboard  = v32kbd_init (THIRD_GAMEPAD_PORT);  // port id 2
 
 while (true)
 {
@@ -411,7 +412,7 @@ reported.
 Typical use:
 
 ```
-v32mouse *mouse  = v32mouse_init (SECOND_GAMEPAD_PORT);  // port id 1
+v32mouse *mouse  = v32mouse_init (FOURTH_GAMEPAD_PORT);  // port id 3
 
 while (true)
 {
@@ -509,5 +510,5 @@ The GUID  (and the exact name)  depend on the computer's  system, so they
 are best  taken from EditControls,  which shows  them for the  plugged in
 device.
 
-The  test  programs  (`v32kbd.c`,  `v32mouse.c`)  expect  the  device  in
-**Gamepad 4** (id 3), leaving the first gamepads free for regular ones.
+The test programs expect the keyboard (`v32kbd.c`) in **Gamepad 3** (id 2)
+and the mouse (`v32mouse.c`) in **Gamepad 4** (id 3), leaving the first gamepads free for regular ones.

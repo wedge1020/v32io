@@ -26,7 +26,7 @@ Unpack the zip into your `Vircon32` folder (`/usr/local/Vircon32`, or `C:\Progra
 ```sh
 # a program that reads the keyboard: with the headers in place,
 #   #include "keyboard.h"
-#   v32kbd *kbd = v32kbd_init (SECOND_GAMEPAD_PORT);   v32kbd_probe (&kbd) once per frame, then v32kbd_read (&kbd)
+#   v32kbd *kbd = v32kbd_init (THIRD_GAMEPAD_PORT);   v32kbd_probe (&kbd) once per frame, then v32kbd_read (&kbd)
 
 # a file of the host, with the host tool
 python3 v32tools/v32dev.py format game.memc --ch0 storage --ch1 serial

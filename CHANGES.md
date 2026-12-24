@@ -1,5 +1,9 @@
 # Changes
 
+## 20261223-dev
+- **The keyboard is on the third gamepad port, the mouse on the fourth, everywhere**, as in v32sim, v32emu, v32lua and v32cs. The keyboard demo (`lib/v32io/demos/v32kbd.c`) looked at the fourth, and the
+  examples of the READMEs (en/es/fr) and the release notes used the second for both. `demos/bin/v32kbd.v32` is rebuilt. The library itself is unchanged: a program names the port.
+
 ## 20261207-dev
 Merge of the 20261126-dev and 20261128-dev trees.
 - 20261128-dev had been made from the 20261125 tree, so it silently reverted these 20261126-dev changes, all restored here: `Makefile` (`make version VERSION=...`, `DEST_LANG`, the dated `make archive`), `CMakeLists.txt` (`V32_DEST_LANG`), `README.md`, `lib/v32io/README.md`, `tools/check-version.sh` and `tools/lint-man.py` (translation checks), and `.gitignore` and `.github/` (missing from the 20261128 archive). The 20261128-dev changes (`tools/v32dev.py`, `tests/outdirs/`, the two documents) are kept, and `make test` still runs `tests/outdirs/check.py`.

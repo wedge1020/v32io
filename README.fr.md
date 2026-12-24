@@ -218,7 +218,7 @@ ci-dessus pour leur installation.
 
 `VERSION` contient la version, pour les deux composants : la date de publication
 sous la forme `AAAAMMJJ`, puis `-dev` ou `-release`
-(actuellement `20261207-dev`). C'est la source unique de la version.
+(actuellement `20261223-dev`). C'est la source unique de la version.
 
 ```
 make version                          # lit VERSION et l'estampille partout

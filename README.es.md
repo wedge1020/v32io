@@ -214,7 +214,7 @@ instalan.
 ## Versión
 
 `VERSION` contiene la versión, para ambos componentes: la fecha de publicación
-como `AAAAMMDD`, y después `-dev` o `-release` (ahora `20261207-dev`). Es la
+como `AAAAMMDD`, y después `-dev` o `-release` (ahora `20261223-dev`). Es la
 única fuente de la versión.
 
 ```

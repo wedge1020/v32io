@@ -27,8 +27,8 @@ traite selon son propre schéma.
 ## VERSION, COMPILATION ET INSTALLATION
 
 La bibliothèque a une version, `V32IO_VERSION` (une chaîne comme
-`"20261220-dev"` : la date de publication, puis `-dev` ou `-release`) et
-`V32IO_VERSION_NUMBER` (la date sous forme de nombre, `20261220`, à comparer à
+`"20261223-dev"` : la date de publication, puis `-dev` ou `-release`) et
+`V32IO_VERSION_NUMBER` (la date sous forme de nombre, `20261223`, à comparer à
 l'exécution : le compilateur C de Vircon32 n'a pas de `#if`). Toutes deux sont
 définies dans `v32io.h`, et y sont estampillées par `make version` à partir du
 fichier `VERSION` à la racine du projet, qui est la source unique de la version.
@@ -73,8 +73,8 @@ cette bibliothèque se trouvent dans `man/v32io/man3`. La vue d'ensemble
 | `v32kbd.c`   | programme de test du clavier : saisir du texte à l'écran         |
 | `v32mouse.c` | programme de test de la souris : dessiner à l'écran              |
 
-Les deux attendent le périphérique sur la **manette 4** (id de port 3), comme
-l'indique leur source.
+Le clavier est attendu sur la **manette 3** (id de port 2) et la souris sur la
+**manette 4** (id de port 3), les places habituelles dans tous les outils v32.
 
 Un programme n'inclut que le ou les pilotes dont il a besoin ; chacun inclut le
 noyau. Le clavier et la souris peuvent servir en même temps, chacun sur son
@@ -119,7 +119,7 @@ d'une manette avec une petite routine en code machine placée en RAM et conserve
 les contrôles empaquetés du dernier sondage et ceux du précédent.
 
 ```
-v32io *io = v32io_init (SECOND_GAMEPAD_PORT);
+v32io *io = v32io_init (THIRD_GAMEPAD_PORT);
 
 while (true)
 {
@@ -302,7 +302,7 @@ envisagés, et `docs/v32io/COMPOSE.md` pour savoir comment l'adaptateur matérie
 Utilisation typique :
 
 ```
-v32kbd *keyboard  = v32kbd_init (SECOND_GAMEPAD_PORT);  // port id 1
+v32kbd *keyboard  = v32kbd_init (THIRD_GAMEPAD_PORT);  // port id 2
 
 while (true)
 {
@@ -426,7 +426,7 @@ défilement n'est donc pas signalé.
 Utilisation typique :
 
 ```
-v32mouse *mouse  = v32mouse_init (SECOND_GAMEPAD_PORT);  // port id 1
+v32mouse *mouse  = v32mouse_init (FOURTH_GAMEPAD_PORT);  // port id 3
 
 while (true)
 {
@@ -524,6 +524,6 @@ et le GUID :
 Le GUID (et le nom exact) dépendent du système de l'ordinateur ; le mieux est de
 les prendre dans EditControls, qui les affiche pour le périphérique branché.
 
-Les programmes de test (`v32kbd.c`, `v32mouse.c`) attendent le périphérique sur
-la **manette 4** (id 3), ce qui laisse les premières manettes libres pour des
+Les programmes de test attendent le clavier (`v32kbd.c`) sur la **manette 3** (id 2)
+et la souris (`v32mouse.c`) sur la **manette 4** (id 3), ce qui laisse les premières manettes libres pour des
 manettes ordinaires.

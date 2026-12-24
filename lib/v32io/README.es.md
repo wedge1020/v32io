@@ -27,8 +27,8 @@ datos y los procesa según su esquema particular.
 ## VERSIÓN, COMPILACIÓN E INSTALACIÓN
 
 La biblioteca tiene una versión, `V32IO_VERSION` (una cadena como
-`"20261220-dev"`: la fecha de publicación, y después `-dev` o `-release`) y
-`V32IO_VERSION_NUMBER` (la fecha como número, `20261220`, para comparar en
+`"20261223-dev"`: la fecha de publicación, y después `-dev` o `-release`) y
+`V32IO_VERSION_NUMBER` (la fecha como número, `20261223`, para comparar en
 tiempo de ejecución: el compilador de C de Vircon32 no tiene `#if`). Ambas
 están definidas en `v32io.h`, y las estampa allí `make version` a partir del
 archivo `VERSION` de la raíz del proyecto, que es la única fuente de la versión.
@@ -73,8 +73,8 @@ están en inglés.
 | `v32kbd.c`   | programa de prueba del teclado: escribir texto en pantalla      |
 | `v32mouse.c` | programa de prueba del ratón: dibujar en pantalla               |
 
-Ambos esperan el dispositivo en el **Gamepad 4** (id de puerto 3), como dice su
-código fuente.
+El teclado se espera en el **Gamepad 3** (id de puerto 2) y el ratón en el
+**Gamepad 4** (id de puerto 3), los sitios habituales en todas las herramientas v32.
 
 Un programa incluye solo los controladores que necesita; cada uno incluye el
 núcleo. El teclado y el ratón pueden usarse a la vez, cada uno en su propio
@@ -119,7 +119,7 @@ un mando con una pequeña rutina de código máquina en RAM y guarda los control
 empaquetados del último sondeo y los del anterior.
 
 ```
-v32io *io = v32io_init (SECOND_GAMEPAD_PORT);
+v32io *io = v32io_init (THIRD_GAMEPAD_PORT);
 
 while (true)
 {
@@ -301,7 +301,7 @@ consideraron, y `docs/v32io/COMPOSE.md` para saber cómo el adaptador de hardwar
 Uso típico:
 
 ```
-v32kbd *keyboard  = v32kbd_init (SECOND_GAMEPAD_PORT);  // port id 1
+v32kbd *keyboard  = v32kbd_init (THIRD_GAMEPAD_PORT);  // port id 2
 
 while (true)
 {
@@ -422,7 +422,7 @@ desplazamiento no se notifica.
 Uso típico:
 
 ```
-v32mouse *mouse  = v32mouse_init (SECOND_GAMEPAD_PORT);  // port id 1
+v32mouse *mouse  = v32mouse_init (FOURTH_GAMEPAD_PORT);  // port id 3
 
 while (true)
 {
@@ -520,5 +520,5 @@ El GUID (y el nombre exacto) dependen del sistema del ordenador, de modo que lo
 mejor es tomarlos de EditControls, que los muestra para el dispositivo
 conectado.
 
-Los programas de prueba (`v32kbd.c`, `v32mouse.c`) esperan el dispositivo en el
-**Gamepad 4** (id 3), dejando libres los primeros mandos para los normales.
+Los programas de prueba esperan el teclado (`v32kbd.c`) en el **Gamepad 3** (id 2)
+y el ratón (`v32mouse.c`) en el **Gamepad 4** (id 3), dejando libres los primeros mandos para los normales.

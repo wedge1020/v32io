@@ -23,7 +23,7 @@ void main (void)
     int [12]        sym;
     v32kbd         *keyboard  = NULL;
 
-    keyboard                  = v32kbd_init (FOURTH_GAMEPAD_PORT);
+    keyboard                  = v32kbd_init (THIRD_GAMEPAD_PORT);
     text[0]                   = 0;
 
     while (true)

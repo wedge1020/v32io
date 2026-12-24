@@ -1,4 +1,4 @@
-.TH MOUSE.H 3v32 "December 20, 2026" "v32io 20261220-dev" "Vircon32 C Library"
+.TH MOUSE.H 3v32 "December 23, 2026" "v32io 20261223-dev" "Vircon32 C Library"
 .SH NAME
 mouse.h \- v32mouse: read a mouse through a gamepad port
 .SH SYNOPSIS

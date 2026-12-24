@@ -203,7 +203,7 @@ and `man/<component>/fr/man3`: see `DEST_LANG` above for how they are installed.
 ## Version
 
 `VERSION` holds the version, for both components: the release date as
-`YYYYMMDD`, then `-dev` or `-release` (now `20261207-dev`). It is the single
+`YYYYMMDD`, then `-dev` or `-release` (now `20261223-dev`). It is the single
 source of the version.
 
 ```
